@@ -27,7 +27,9 @@ class LineSkusService implements LineSkusServiceInterface
     #[Override]
     public function getLineSkus(?string $limit, Request $request)
     {
-        $query = LineSku::query();
+        $query = LineSku::query()
+            ->withSum('lineSkuActivities', 'quantity')
+            ->withCount('positions');
 
         if ($request->query('sku')) {
             $query->whereHas('sku', function ($p0) use ($request) {
@@ -38,6 +40,12 @@ class LineSkusService implements LineSkusServiceInterface
         if ($request->query('line')) {
             $query->whereHas('line', function ($p0) use ($request) {
                 $p0->where('name', 'LIKE', '%'.$request->query('line').'%');
+            });
+        }
+
+        if ($request->query('lineCode')) {
+            $query->whereHas('line', function ($p0) use ($request) {
+                $p0->where('code', 'LIKE', '%'.$request->query('lineCode').'%');
             });
         }
 
@@ -59,7 +67,9 @@ class LineSkusService implements LineSkusServiceInterface
     #[Override]
     public function getLineSkuById(string $id)
     {
-        $lineSku = LineSku::find($id, ['*']);
+        $lineSku = LineSku::withSum('lineSkuActivities', 'quantity')
+            ->withCount('positions')
+            ->find($id, ['*']);
         if (! $lineSku) {
             throw new NotFoundError('El SKU de línea no existe');
         }
