@@ -25,7 +25,7 @@ class AuthService implements AuthServiceInterface
 
         return [
             'name' => $user->name,
-            'role' => $user->role ?? 'admin',
+            'role' => $user->role,
             'permissions' => $formattedPermissions,
             'token' => $token,
         ];

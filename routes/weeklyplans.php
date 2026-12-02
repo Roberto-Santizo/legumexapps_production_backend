@@ -5,7 +5,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('jwt.auth')->group(function () {
     Route::apiResource('/weekly-plans', WeeklyPlansController::class)->only(['index', 'show'])->middleware('permission:weekly-plans.view');
-    Route::apiResource('/weekly-plans', WeeklyPlansController::class)->except(['index', 'show'])->middleware('permission:weekly-plans.manage');
+    Route::apiResource('/weekly-plans', WeeklyPlansController::class)->only(['store', 'destroy'])->middleware('permission:weekly-plans.manage');
+    Route::apiResource('/weekly-plans', WeeklyPlansController::class)->only(['update'])->middleware('permission:weekly-plans.update');
 });
 
 // FUNCTIONALITYS

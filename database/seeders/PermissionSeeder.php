@@ -106,6 +106,7 @@ class PermissionSeeder extends Seeder
 
             'weekly-plans.view',
             'weekly-plans.manage',
+            'weekly-plans.update',
             'draft-weekly-plans.view',
             'draft-weekly-plans.manage',
             'draft-weekly-plans.confirm',

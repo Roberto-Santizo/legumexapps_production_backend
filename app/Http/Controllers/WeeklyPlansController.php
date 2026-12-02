@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ResponseHandler;
+use App\Http\Requests\WeeklyPlan\UpdateWeeklyPlanRequest;
 use App\Http\Resources\WeeklyPlans\PaginatedWeeklyPlansResource;
 use App\Http\Resources\WeeklyPlans\WeeklyPlanResource;
 use App\Http\Resources\WeeklyPlans\WeeklyPlanSummaryTodayResource;
@@ -38,6 +39,21 @@ class WeeklyPlansController extends Controller
             $data = $service->getWeeklyPlanById($id);
 
             return ResponseHandler::success(new WeeklyPlanResource($data), 'Plan Obtenido Correctamente', 200);
+        } catch (\Throwable $th) {
+            return ResponseHandler::error($th);
+        }
+    }
+
+    /**
+     * Display the specified resource.
+     */
+    public function update(UpdateWeeklyPlanRequest $request, string $id, WeeklyPlansServiceInterface $service)
+    {
+        try {
+            $data = $request->validated();
+            $data = $service->updateWeeklyPlanById($id, $data);
+
+            return ResponseHandler::success(new WeeklyPlanResource($data), 'Plan Actualizado Correctamente', 200);
         } catch (\Throwable $th) {
             return ResponseHandler::error($th);
         }
