@@ -4,11 +4,12 @@ use App\Http\Controllers\WeeklyPlansController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('jwt.auth')->group(function () {
-    Route::apiResource('/weekly-plans', WeeklyPlansController::class);
+    Route::apiResource('/weekly-plans', WeeklyPlansController::class)->only(['index', 'show'])->middleware('permission:weekly-plans.view');
+    Route::apiResource('/weekly-plans', WeeklyPlansController::class)->except(['index', 'show'])->middleware('permission:weekly-plans.manage');
 });
 
 // FUNCTIONALITYS
 Route::middleware('jwt.auth')->group(function () {
-    Route::get('/weekly-plans/tasksForCalendar/{id}', [WeeklyPlansController::class, 'getTasksForCalendar']);
-    Route::get('/weekly-plans/summaryToday/{id}', [WeeklyPlansController::class, 'getWeeklyPlanSummaryToday']);
+    Route::get('/weekly-plans/tasksForCalendar/{id}', [WeeklyPlansController::class, 'getTasksForCalendar'])->middleware('permission:weekly-plans.view');
+    Route::get('/weekly-plans/summaryToday/{id}', [WeeklyPlansController::class, 'getWeeklyPlanSummaryToday'])->middleware('permission:weekly-plans.view');
 });

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\HasPermission;
 use App\Http\Middleware\IsAdmin;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -16,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'admin' => IsAdmin::class,
+            'permission' => HasPermission::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

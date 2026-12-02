@@ -23,6 +23,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $this->call([
+            PermissionSeeder::class,
             CaptureFieldsSeeder::class,
             CatalogSeeder::class,
             OperationSeeder::class,
