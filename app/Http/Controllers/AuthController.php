@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Helpers\ResponseHandler;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Http\Resources\Users\AuthUserResource;
 use App\Interfaces\Auth\AuthServiceInterface;
-use Tymon\JWTAuth\Facades\JWTAuth;
 
 class AuthController extends Controller
 {
@@ -26,17 +26,8 @@ class AuthController extends Controller
         try {
 
             $user = auth()->user();
-            $token = JWTAuth::fromUser($user);
-
-            $permissions = $user->permissions;
-
-            $formattedPermissions = $permissions->map(function ($permission) {
-                return $permission->permission->name;
-            });
-
-            $data = ['name' => $user->name, 'role' => $user->role ?? 'admin', 'token' => $token, 'permissions' => $formattedPermissions];
-
-            return ResponseHandler::success($data, 'Usuario Obtenido Correctamente', 200);
+         
+            return ResponseHandler::success(new AuthUserResource($user), 'Usuario Obtenido Correctamente', 200);
         } catch (\Throwable $th) {
             return ResponseHandler::error($th);
         }
