@@ -7,18 +7,23 @@ use App\Http\Controllers\PositionsController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('jwt.auth')->group(function () {
-    Route::apiResource('/lines', LinesController::class);
-    Route::apiResource('/positions', PositionsController::class);
-    Route::apiResource('/line-dependencies', LineDependenciesController::class);
+    Route::post('/lines/uploadFile', [LinesController::class, 'uploadFile'])->middleware('permission:lines.manage');
+    Route::post('/positions/uploadFile', [PositionsController::class, 'uploadFile'])->middleware('permission:positions.manage');
 
-    Route::post('/lines/uploadFile', [LinesController::class, 'uploadFile']);
-    Route::post('/positions/uploadFile', [PositionsController::class, 'uploadFile']);
+    Route::apiResource('/lines', LinesController::class)->only(['index', 'show'])->middleware('permission:lines.view');
+    Route::apiResource('/lines', LinesController::class)->except(['index', 'show'])->middleware('permission:lines.manage');
+
+    Route::apiResource('/positions', PositionsController::class)->only(['index', 'show'])->middleware('permission:positions.view');
+    Route::apiResource('/positions', PositionsController::class)->except(['index', 'show'])->middleware('permission:positions.manage');
+
+    Route::apiResource('/line-dependencies', LineDependenciesController::class)->only(['index', 'show'])->middleware('permission:line-dependencies.view');
+    Route::apiResource('/line-dependencies', LineDependenciesController::class)->except(['index', 'show'])->middleware('permission:line-dependencies.manage');
 });
 
 // FUNCTIONALITYS
 Route::middleware('jwt.auth')->group(function () {
-    Route::get('/lines/{code}/fields', [LineFieldsController::class, 'fields']);
-    Route::post('/lines/{code}/fields', [LineFieldsController::class, 'assignField']);
-    Route::patch('/line-fields/{id}', [LineFieldsController::class, 'updateField']);
-    Route::delete('/line-fields/{id}', [LineFieldsController::class, 'removeField']);
+    Route::get('/lines/{code}/fields', [LineFieldsController::class, 'fields'])->middleware('permission:lines.view');
+    Route::post('/lines/{code}/fields', [LineFieldsController::class, 'assignField'])->middleware('permission:lines.manage');
+    Route::patch('/line-fields/{id}', [LineFieldsController::class, 'updateField'])->middleware('permission:lines.manage');
+    Route::delete('/line-fields/{id}', [LineFieldsController::class, 'removeField'])->middleware('permission:lines.manage');
 });

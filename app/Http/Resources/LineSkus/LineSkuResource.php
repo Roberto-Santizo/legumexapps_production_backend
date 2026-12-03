@@ -17,6 +17,7 @@ class LineSkuResource extends JsonResource
         return [
             'id' => $this->id,
             'sku' => $this->sku->code,
+            'product' => $this->sku->product_name,
             'sku_id' => $this->sku_id,
             'line' => $this->line->name,
             'line_id' => $this->line_id,

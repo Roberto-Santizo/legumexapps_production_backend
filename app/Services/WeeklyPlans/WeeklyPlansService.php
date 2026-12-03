@@ -8,6 +8,7 @@ use App\Models\WeeklyPlan;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Override;
+use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 
 class WeeklyPlansService implements WeeklyPlansServiceInterface
 {
@@ -42,7 +43,19 @@ class WeeklyPlansService implements WeeklyPlansServiceInterface
         }
 
         return $weeklyPlan;
+    }
 
+    #[Override]
+    public function updateWeeklyPlanById(string $id, array $data)
+    {
+        $this->validateWeeklyPlanData($data['week'], $data['year'], $id);
+        $weeklyPlan = $this->getWeeklyPlanById($id);
+        $weeklyPlan->week = $data['week'];
+        $weeklyPlan->year = $data['year'];
+
+        $weeklyPlan->save();
+
+        return $weeklyPlan;
     }
 
     #[Override]
@@ -63,5 +76,11 @@ class WeeklyPlansService implements WeeklyPlansServiceInterface
         $plan = $this->getWeeklyPlanById($id);
 
         return $plan->tasks()->whereNotNull('operation_date')->get();
+    }
+
+    public function validateWeeklyPlanData(int $week, int $year, string $id)
+    {
+        $weeklyPlan = WeeklyPlan::where('week', $week)->where('year', $year)->first();
+        if ($weeklyPlan && $id != $weeklyPlan->id) throw new BadRequestException("El plan {$week} - {$year} ya cuenta con un plan confirmado");
     }
 }
