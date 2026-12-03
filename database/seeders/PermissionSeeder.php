@@ -115,6 +115,8 @@ class PermissionSeeder extends Seeder
             'weekly-plan-tasks.manage',
             'weekly-plan-tasks.execute',
             'weekly-plan-task-assistant.use',
+
+            'dashboards.view',
         ];
     }
 }
