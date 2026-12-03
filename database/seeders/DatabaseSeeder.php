@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -15,15 +14,10 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        User::create([
-            'name' => 'Admin',
-            'username' => 'admin',
-            'role' => 'admin',
-            'password' => bcrypt('password'),
-        ]);
-
         $this->call([
+            UserSeeder::class,
             PermissionSeeder::class,
+            UserPermissionSeeder::class,
             CaptureFieldsSeeder::class,
             CatalogSeeder::class,
             OperationSeeder::class,

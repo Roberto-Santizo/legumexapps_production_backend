@@ -1,0 +1,101 @@
+[
+    {
+        "username": "adminplanification",
+        "permissions": [
+            "draft-weekly-plans.confirm",
+            "draft-weekly-plans.manage",
+            "draft-weekly-plans.view",
+            "lines.view",
+            "performances.view",
+            "skus.view",
+            "weekly-plan-tasks.view",
+            "weekly-plans.manage",
+            "weekly-plans.view"
+        ]
+    },
+    {
+        "username": "adminplanificationprod",
+        "permissions": [
+            "draft-weekly-plans.view",
+            "performances.view",
+            "skus.view",
+            "weekly-plan-tasks.manage",
+            "weekly-plan-tasks.view",
+            "weekly-plans.manage",
+            "weekly-plans.view"
+        ]
+    },
+    {
+        "username": "consult_user",
+        "permissions": [
+            "draft-weekly-plans.view",
+            "skus.view",
+            "weekly-plan-tasks.view",
+            "weekly-plans.view"
+        ]
+    },
+    {
+        "username": "costos_produccion",
+        "permissions": [
+            "activities.manage",
+            "activities.view",
+            "line-dependencies.manage",
+            "line-dependencies.view",
+            "lines.view",
+            "performances.manage",
+            "performances.view",
+            "skus.view",
+            "timeouts.manage",
+            "timeouts.view",
+            "weekly-plan-tasks.execute",
+            "weekly-plan-tasks.manage",
+            "weekly-plan-tasks.view",
+            "weekly-plans.view"
+        ]
+    },
+    {
+        "username": "costos_admin",
+        "permissions": [
+            "clients.manage",
+            "clients.view",
+            "lines.manage",
+            "lines.view",
+            "performances.manage",
+            "performances.view",
+            "skus.manage",
+            "skus.view"
+        ]
+    },
+    {
+        "username": "bodega_user",
+        "permissions": [
+            "packing-material-transactions.manage",
+            "packing-material-transactions.view",
+            "packing-materials.manage",
+            "packing-materials.view",
+            "sku-packing-materials.manage",
+            "skus.view",
+            "weekly-plan-tasks.view",
+            "weekly-plans.view"
+        ]
+    },
+    {
+        "username": "bodega_operador",
+        "permissions": [
+            "packing-material-transactions.manage",
+            "packing-materials.view",
+            "weekly-plan-tasks.view",
+            "weekly-plans.manage",
+            "weekly-plans.view"
+        ]
+    },
+    {
+        "username": "auditor_user",
+        "permissions": [
+            "timeouts.view",
+            "weekly-plan-tasks.execute",
+            "weekly-plan-tasks.view",
+            "weekly-plans.view"
+        ]
+    }
+]
