@@ -97,15 +97,13 @@ tags:
       Indicadores de solo lectura para el dashboard de operación. Requieren el permiso `dashboards.view`
       (los `admin` siempre pasan).
 
-      **Rango.** Todos aceptan `?startDate=&endDate=` (`AAAA-MM-DD`) sobre la fecha de operación de las tareas;
-      las tareas sin `operation_date` no se cuentan. Sin parámetros el rango es hoy; solo con `startDate`
-      el rango es ese día. Máximo 92 días.
+      **Semana.** Los endpoints semanales aceptan `?weeklyPlanId=`; sin él se usa el plan de la semana ISO
+      actual (404 si no existe).
 
       **Métricas.**
       - Libras planificadas = `boxes × presentación del SKU`.
       - Libras registradas = peso neto de tarimas + libras recortadas de lotes y productos.
-      - Horas reales = `end_date − start_date` de las tareas finalizadas (estado 5); se comparan contra
-        `finished_planned_hours` (horas planificadas de esas mismas tareas).
+      - Horas reales = `end_date − start_date` de la tarea.
       - Los porcentajes son `null` cuando el denominador es 0. Valores redondeados a 2 decimales.
 
 paths:
@@ -3836,125 +3834,70 @@ paths:
         '500': { $ref: '#/components/responses/ServerError' }
 
   # ───────────────────────────── DASHBOARDS ─────────────────────────────
-  /dashboards/summary:
+  /dashboards/inProgressTasks:
     get:
       tags: [Dashboards]
-      summary: Indicadores generales y tareas por estado
-      parameters:
-        - $ref: '#/components/parameters/DashboardStartDate'
-        - $ref: '#/components/parameters/DashboardEndDate'
+      summary: Resumen de tareas en progreso
+      description: Todas las tareas en estado 4, sin importar su `operation_date`, ordenadas por `line_code`.
       responses:
         '200':
-          description: Resumen Obtenido Correctamente
+          description: Tareas en Progreso Obtenidas Correctamente
           content:
             application/json:
               schema:
                 allOf:
                   - $ref: '#/components/schemas/Envelope'
                   - properties:
-                      data: { $ref: '#/components/schemas/DashboardSummary' }
-        '400': { $ref: '#/components/responses/DashboardRangeError' }
+                      data: { $ref: '#/components/schemas/DashboardInProgressTasks' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/ValidationError' }
         '500': { $ref: '#/components/responses/ServerError' }
 
-  /dashboards/lines:
+  /dashboards/weeklyFinishedTasks:
     get:
       tags: [Dashboards]
-      summary: Indicadores por línea
-      description: Una fila por línea con tareas en el rango, ordenadas por `line_code`.
+      summary: Resumen de tareas finalizadas de la semana
+      description: Tareas en estado 5 del plan semanal, ordenadas por `end_date`.
       parameters:
-        - $ref: '#/components/parameters/DashboardStartDate'
-        - $ref: '#/components/parameters/DashboardEndDate'
+        - $ref: '#/components/parameters/DashboardWeeklyPlanId'
       responses:
         '200':
-          description: Indicadores por Línea Obtenidos Correctamente
+          description: Tareas Finalizadas de la Semana Obtenidas Correctamente
           content:
             application/json:
               schema:
                 allOf:
                   - $ref: '#/components/schemas/Envelope'
                   - properties:
-                      data: { type: array, items: { $ref: '#/components/schemas/DashboardLine' } }
-        '400': { $ref: '#/components/responses/DashboardRangeError' }
+                      data: { $ref: '#/components/schemas/DashboardWeeklyFinishedTasks' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '500': { $ref: '#/components/responses/ServerError' }
 
-  /dashboards/timeouts:
+  /dashboards/weeklyLineCompliance:
     get:
       tags: [Dashboards]
-      summary: Tiempos muertos por motivo y línea, y abiertos ahora
+      summary: Cumplimiento por línea de la semana (programado vs finalizado)
       description: |
-        `by_reason`, `by_line` y los totales cuentan los tiempos muertos cuyo `start_date` cae en el rango.
-        `open` lista **todos** los tiempos muertos abiertos en este momento, sin importar el rango.
-        Un tiempo muerto abierto suma las horas transcurridas hasta ahora.
+        Programadas = tareas del plan con `operation_date`. Finalizadas = estado 5.
+        `finished_boxes` suma `produced_boxes` de las finalizadas. Líneas ordenadas por `line_code`.
       parameters:
-        - $ref: '#/components/parameters/DashboardStartDate'
-        - $ref: '#/components/parameters/DashboardEndDate'
+        - $ref: '#/components/parameters/DashboardWeeklyPlanId'
       responses:
         '200':
-          description: Tiempos Muertos Obtenidos Correctamente
+          description: Cumplimiento por Línea Obtenido Correctamente
           content:
             application/json:
               schema:
                 allOf:
                   - $ref: '#/components/schemas/Envelope'
                   - properties:
-                      data: { $ref: '#/components/schemas/DashboardTimeouts' }
-        '400': { $ref: '#/components/responses/DashboardRangeError' }
+                      data: { $ref: '#/components/schemas/DashboardWeeklyLineCompliance' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/ValidationError' }
-        '500': { $ref: '#/components/responses/ServerError' }
-
-  /dashboards/dailyTrend:
-    get:
-      tags: [Dashboards]
-      summary: Tendencia diaria de producción
-      description: Una fila por cada día del rango, en orden; los días sin tareas vienen en cero.
-      parameters:
-        - $ref: '#/components/parameters/DashboardStartDate'
-        - $ref: '#/components/parameters/DashboardEndDate'
-      responses:
-        '200':
-          description: Tendencia Diaria Obtenida Correctamente
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Envelope'
-                  - properties:
-                      data: { type: array, items: { $ref: '#/components/schemas/DashboardDailyTrendDay' } }
-        '400': { $ref: '#/components/responses/DashboardRangeError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/ValidationError' }
-        '500': { $ref: '#/components/responses/ServerError' }
-
-  /dashboards/clients:
-    get:
-      tags: [Dashboards]
-      summary: Producción por cliente y SKU
-      description: Clientes y, dentro de cada uno, sus SKUs, ordenados de mayor a menor `produced_boxes`.
-      parameters:
-        - $ref: '#/components/parameters/DashboardStartDate'
-        - $ref: '#/components/parameters/DashboardEndDate'
-      responses:
-        '200':
-          description: Producción por Cliente Obtenida Correctamente
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Envelope'
-                  - properties:
-                      data: { type: array, items: { $ref: '#/components/schemas/DashboardClient' } }
-        '400': { $ref: '#/components/responses/DashboardRangeError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '500': { $ref: '#/components/responses/ServerError' }
 
@@ -3988,16 +3931,11 @@ components:
       in: query
       schema: { type: integer, minimum: 1, default: 1 }
       description: Página a obtener (solo con `limit`).
-    DashboardStartDate:
-      name: startDate
+    DashboardWeeklyPlanId:
+      name: weeklyPlanId
       in: query
-      schema: { type: string, format: date, examples: ['2026-11-30'] }
-      description: Fecha inicial (`AAAA-MM-DD`). Por defecto hoy. Requerida si se envía `endDate`.
-    DashboardEndDate:
-      name: endDate
-      in: query
-      schema: { type: string, format: date, examples: ['2026-12-06'] }
-      description: Fecha final (`AAAA-MM-DD`), igual o posterior a `startDate`. Por defecto igual a `startDate`.
+      schema: { type: integer }
+      description: Plan semanal a consultar. Por defecto el de la semana ISO actual.
 
   requestBodies:
     UploadFile:
@@ -4114,13 +4052,6 @@ components:
               data:
                 type: object
                 additionalProperties: { type: array, items: { type: string } }
-    DashboardRangeError:
-      description: |
-        Rango de fechas inválido. Mensajes: `El rango de fechas no puede ser mayor a 92 días`,
-        `La fecha final no puede ser menor a la fecha inicial`.
-      content:
-        application/json:
-          schema: { $ref: '#/components/schemas/ApiError' }
     TooManyQuestions:
       description: Se superó el rate limit del asistente (`AI_ASSISTANT_RATE_LIMIT` por minuto y usuario)
       content:
@@ -4813,123 +4744,122 @@ components:
         created_at: { type: string, examples: ['10-11-2026 15:02'] }
 
     # ── Dashboards ──
-    DashboardProductionTotals:
+    DashboardWeekRef:
       type: object
-      description: Métricas de producción de un grupo de tareas.
       properties:
-        tasks_count: { type: integer, description: Tareas en el rango }
-        finished_tasks: { type: integer, description: Tareas finalizadas (estado 5) }
+        weekly_plan_id: { type: integer }
+        week: { type: integer }
+        year: { type: integer }
+    DashboardInProgressTasks:
+      type: object
+      properties:
+        tasks_count: { type: integer }
+        lines_count: { type: integer, description: Líneas distintas con tareas en progreso }
+        open_timeouts_count: { type: integer, description: Tareas con un tiempo muerto abierto }
         planned_boxes: { type: integer }
-        produced_boxes: { type: integer }
-        boxes_progress_pct: { type: [number, 'null'], description: '`produced_boxes / planned_boxes × 100`' }
-        planned_pounds: { type: number, description: '`boxes × presentación del SKU`' }
-        recorded_pounds: { type: number, description: Peso neto de tarimas + libras recortadas de lotes y productos }
-        pounds_progress_pct: { type: [number, 'null'], description: '`recorded_pounds / planned_pounds × 100`' }
-    DashboardTotals:
-      description: Métricas completas de un grupo de tareas.
-      allOf:
-        - $ref: '#/components/schemas/DashboardProductionTotals'
-        - type: object
-          properties:
-            in_progress_tasks: { type: integer, description: Tareas en progreso (estado 4) }
-            planned_pallets: { type: number }
-            produced_pallets: { type: number }
-            waste_pounds: { type: number, description: Merma registrada al cerrar las tareas }
-            planned_hours: { type: number, description: Horas planificadas de todas las tareas }
-            finished_planned_hours: { type: number, description: Horas planificadas de las tareas finalizadas }
-            actual_hours: { type: number, description: '`end_date − start_date` de las tareas finalizadas' }
-            hours_efficiency_pct: { type: [number, 'null'], description: '`finished_planned_hours / actual_hours × 100`' }
-            timeout_hours: { type: number, description: Horas de tiempo muerto registradas en las tareas }
-    DashboardSummary:
-      allOf:
-        - $ref: '#/components/schemas/DashboardTotals'
-        - type: object
-          properties:
-            by_status:
-              type: array
-              description: Siempre los 5 estados, en orden.
-              items:
-                type: object
-                properties:
-                  status: { type: integer, enum: [1, 2, 3, 4, 5] }
-                  status_message: { type: string, examples: ['En Progreso'] }
-                  tasks_count: { type: integer }
-    DashboardLine:
-      allOf:
-        - type: object
-          properties:
-            line_id: { type: integer }
-            line_code: { type: string }
-            line_name: { type: string }
-        - $ref: '#/components/schemas/DashboardTotals'
-    DashboardTimeouts:
-      type: object
-      properties:
-        timeouts_count: { type: integer, description: Tiempos muertos iniciados en el rango }
-        total_hours: { type: number }
-        open_count: { type: integer, description: Tiempos muertos abiertos ahora (sin importar el rango) }
-        by_reason:
-          type: array
-          description: Ordenado de mayor a menor `hours`.
-          items:
-            type: object
-            properties:
-              timeout_id: { type: integer }
-              timeout_name: { type: [string, 'null'] }
-              timeouts_count: { type: integer }
-              hours: { type: number }
-        by_line:
-          type: array
-          description: Ordenado de mayor a menor `hours`.
-          items:
-            type: object
-            properties:
-              line_id: { type: [integer, 'null'] }
-              line_code: { type: [string, 'null'] }
-              line_name: { type: [string, 'null'] }
-              timeouts_count: { type: integer }
-              hours: { type: number }
-        open:
-          type: array
-          description: Ordenado por `start_date` ascendente.
-          items: { $ref: '#/components/schemas/DashboardOpenTimeout' }
-    DashboardOpenTimeout:
+        planned_hours: { type: number }
+        planned_pounds: { type: number }
+        recorded_pounds: { type: number }
+        pounds_progress_pct: { type: [number, 'null'] }
+        tasks: { type: array, items: { $ref: '#/components/schemas/DashboardInProgressTask' } }
+    DashboardInProgressTask:
       type: object
       properties:
         id: { type: integer }
-        weekly_plan_task_id: { type: integer }
-        line_code: { type: [string, 'null'] }
-        line_name: { type: [string, 'null'] }
-        sku_code: { type: [string, 'null'] }
-        timeout_name: { type: [string, 'null'] }
-        start_date: { type: [string, 'null'], examples: ['2026-12-03 08:15:00'] }
-        elapsed_hours: { type: number, description: Horas transcurridas desde `start_date` hasta ahora }
-        observation: { type: [string, 'null'] }
-    DashboardDailyTrendDay:
+        operation_date: { type: [string, 'null'], format: date }
+        line_id: { type: integer }
+        line_code: { type: string }
+        line_name: { type: string }
+        sku_code: { type: string }
+        product_name: { type: string }
+        client_name: { type: [string, 'null'] }
+        boxes: { type: integer }
+        planned_hours: { type: number }
+        start_date: { type: [string, 'null'], examples: ['2026-12-04 07:30:00'] }
+        elapsed_hours: { type: [number, 'null'], description: Horas desde `start_date` hasta ahora }
+        hours_progress_pct: { type: [number, 'null'], description: '`elapsed_hours / planned_hours × 100`' }
+        planned_pounds: { type: number }
+        recorded_pounds: { type: number }
+        pounds_progress_pct: { type: [number, 'null'] }
+        open_timeout:
+          type: [object, 'null']
+          properties:
+            id: { type: integer }
+            timeout_name: { type: [string, 'null'] }
+            start_date: { type: [string, 'null'] }
+            elapsed_hours: { type: [number, 'null'] }
+    DashboardWeeklyFinishedTasks:
       allOf:
+        - $ref: '#/components/schemas/DashboardWeekRef'
         - type: object
           properties:
-            date: { type: string, format: date }
-        - $ref: '#/components/schemas/DashboardProductionTotals'
-        - type: object
-          properties:
+            finished_tasks: { type: integer }
+            planned_boxes: { type: integer }
+            produced_boxes: { type: integer }
+            boxes_progress_pct: { type: [number, 'null'] }
+            produced_pallets: { type: number }
+            recorded_pounds: { type: number }
+            waste_pounds: { type: number }
             planned_hours: { type: number }
             actual_hours: { type: number }
-    DashboardClientSku:
+            hours_efficiency_pct: { type: [number, 'null'], description: '`planned_hours / actual_hours × 100`' }
+            timeout_hours: { type: number }
+            by_day:
+              type: array
+              description: Días con tareas finalizadas, por `operation_date` ascendente.
+              items:
+                type: object
+                properties:
+                  date: { type: string, format: date }
+                  finished_tasks: { type: integer }
+                  produced_boxes: { type: integer }
+            tasks: { type: array, items: { $ref: '#/components/schemas/DashboardFinishedTask' } }
+    DashboardFinishedTask:
+      type: object
+      properties:
+        id: { type: integer }
+        operation_date: { type: [string, 'null'], format: date }
+        line_id: { type: integer }
+        line_code: { type: string }
+        line_name: { type: string }
+        sku_code: { type: string }
+        product_name: { type: string }
+        client_name: { type: [string, 'null'] }
+        boxes: { type: integer }
+        produced_boxes: { type: integer }
+        boxes_progress_pct: { type: [number, 'null'] }
+        recorded_pounds: { type: number }
+        waste_pounds: { type: number }
+        planned_hours: { type: number }
+        actual_hours: { type: [number, 'null'] }
+        hours_efficiency_pct: { type: [number, 'null'] }
+        timeout_hours: { type: number }
+        start_date: { type: [string, 'null'] }
+        end_date: { type: [string, 'null'] }
+    DashboardCompliance:
+      type: object
+      properties:
+        scheduled_tasks: { type: integer }
+        finished_tasks: { type: integer }
+        in_progress_tasks: { type: integer }
+        pending_tasks: { type: integer, description: Programadas que no están en progreso ni finalizadas }
+        tasks_compliance_pct: { type: [number, 'null'], description: '`finished_tasks / scheduled_tasks × 100`' }
+        scheduled_boxes: { type: integer }
+        finished_boxes: { type: integer }
+        boxes_compliance_pct: { type: [number, 'null'], description: '`finished_boxes / scheduled_boxes × 100`' }
+    DashboardWeeklyLineCompliance:
       allOf:
+        - $ref: '#/components/schemas/DashboardWeekRef'
+        - $ref: '#/components/schemas/DashboardCompliance'
         - type: object
           properties:
-            sku_id: { type: integer }
-            sku_code: { type: string }
-            product_name: { type: string }
-        - $ref: '#/components/schemas/DashboardProductionTotals'
-    DashboardClient:
-      allOf:
-        - type: object
-          properties:
-            client_id: { type: [integer, 'null'] }
-            client_name: { type: [string, 'null'] }
-        - $ref: '#/components/schemas/DashboardProductionTotals'
-        - type: object
-          properties:
-            skus: { type: array, items: { $ref: '#/components/schemas/DashboardClientSku' } }
+            lines:
+              type: array
+              items:
+                allOf:
+                  - type: object
+                    properties:
+                      line_id: { type: integer }
+                      line_code: { type: string }
+                      line_name: { type: string }
+                  - $ref: '#/components/schemas/DashboardCompliance'

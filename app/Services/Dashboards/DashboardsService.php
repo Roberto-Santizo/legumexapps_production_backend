@@ -2,67 +2,82 @@
 
 namespace App\Services\Dashboards;
 
-use App\Errors\BadRequestError;
+use App\Errors\NotFoundError;
 use App\Interfaces\Dashboards\DashboardsServiceInterface;
+use App\Interfaces\WeeklyPlans\WeeklyPlansServiceInterface;
+use App\Models\WeeklyPlan;
 use App\Models\WeeklyPlanTask;
-use App\Models\WeeklyPlanTaskTimeout;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Override;
 
 class DashboardsService implements DashboardsServiceInterface
 {
-    /**
-     * Maximum number of days a dashboard range may cover.
-     */
-    private const MAX_RANGE_DAYS = 92;
+    public function __construct(private WeeklyPlansServiceInterface $weeklyPlansService) {}
 
     #[Override]
-    public function resolveDateRange(?string $startDate, ?string $endDate): array
+    public function getInProgressTasks(): Collection
     {
-        $start = $startDate ? CarbonImmutable::createFromFormat('Y-m-d', $startDate)->startOfDay() : CarbonImmutable::today();
-        $end = $endDate ? CarbonImmutable::createFromFormat('Y-m-d', $endDate)->startOfDay() : $start;
-
-        if ($end->lessThan($start)) {
-            throw new BadRequestError('La fecha final no puede ser menor a la fecha inicial');
-        }
-
-        if ($start->diffInDays($end) + 1 > self::MAX_RANGE_DAYS) {
-            throw new BadRequestError('El rango de fechas no puede ser mayor a '.self::MAX_RANGE_DAYS.' días');
-        }
-
-        return [$start, $end];
+        return $this->tasksWithRecordedSums()
+            ->with('openTimeout.timeout')
+            ->where('status', WeeklyPlanTask::STATUS_IN_PROGRESS)
+            ->orderBy('start_date')
+            ->get();
     }
 
     #[Override]
-    public function getTasksInRange(CarbonImmutable $startDate, CarbonImmutable $endDate): Collection
+    public function resolveWeeklyPlan(?string $weeklyPlanId): WeeklyPlan
+    {
+        if ($weeklyPlanId) {
+            return $this->weeklyPlansService->getWeeklyPlanById($weeklyPlanId);
+        }
+
+        $today = CarbonImmutable::today();
+        $weeklyPlan = WeeklyPlan::query()
+            ->where('week', $today->isoWeek())
+            ->where('year', $today->isoWeekYear())
+            ->first();
+
+        if (! $weeklyPlan) {
+            throw new NotFoundError("No existe un plan semanal para la semana {$today->isoWeek()} - {$today->isoWeekYear()}");
+        }
+
+        return $weeklyPlan;
+    }
+
+    #[Override]
+    public function getFinishedTasksByWeeklyPlan(WeeklyPlan $weeklyPlan): Collection
+    {
+        return $this->tasksWithRecordedSums()
+            ->withSum('timeouts', 'duration_hours')
+            ->where('weekly_plan_id', $weeklyPlan->id)
+            ->where('status', WeeklyPlanTask::STATUS_FINISHED)
+            ->orderBy('end_date')
+            ->get();
+    }
+
+    #[Override]
+    public function getScheduledTasksByWeeklyPlan(WeeklyPlan $weeklyPlan): Collection
+    {
+        return WeeklyPlanTask::query()
+            ->with('performance.line')
+            ->where('weekly_plan_id', $weeklyPlan->id)
+            ->whereNotNull('operation_date')
+            ->get();
+    }
+
+    /**
+     * Task query with line, SKU, client and the sums of the recorded pounds.
+     *
+     * @return Builder<WeeklyPlanTask>
+     */
+    private function tasksWithRecordedSums(): Builder
     {
         return WeeklyPlanTask::query()
             ->with(['performance.sku.client', 'performance.line'])
             ->withSum('performanceRecords', 'net_weight')
             ->withSum('lotRecords', 'trimmed_lbs')
-            ->withSum('productRecords', 'trimmed_lbs')
-            ->withSum('timeouts', 'duration_hours')
-            ->whereBetween('operation_date', [$startDate->startOfDay(), $endDate->endOfDay()])
-            ->orderBy('operation_date')
-            ->get();
-    }
-
-    #[Override]
-    public function getTimeoutsInRange(CarbonImmutable $startDate, CarbonImmutable $endDate): array
-    {
-        $relations = ['timeout', 'task.performance.line', 'task.performance.sku'];
-
-        return [
-            'timeouts' => WeeklyPlanTaskTimeout::query()
-                ->with($relations)
-                ->whereBetween('start_date', [$startDate->startOfDay(), $endDate->endOfDay()])
-                ->get(),
-            'openTimeouts' => WeeklyPlanTaskTimeout::query()
-                ->with($relations)
-                ->whereNull('end_date')
-                ->orderBy('start_date')
-                ->get(),
-        ];
+            ->withSum('productRecords', 'trimmed_lbs');
     }
 }

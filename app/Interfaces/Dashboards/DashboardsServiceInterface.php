@@ -2,31 +2,35 @@
 
 namespace App\Interfaces\Dashboards;
 
+use App\Models\WeeklyPlan;
 use App\Models\WeeklyPlanTask;
-use App\Models\WeeklyPlanTaskTimeout;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 interface DashboardsServiceInterface
 {
     /**
-     * Resolve the dashboard date range: defaults to today and to a single day when only the start is given.
-     *
-     * @return array{0: CarbonImmutable, 1: CarbonImmutable}
-     */
-    public function resolveDateRange(?string $startDate, ?string $endDate): array;
-
-    /**
-     * Tasks whose operation date falls inside the range, with line, SKU, client and the recorded sums.
+     * Every task in progress, whatever its operation date, with line, SKU, client, open timeout and recorded sums.
      *
      * @return Collection<int, WeeklyPlanTask>
      */
-    public function getTasksInRange(CarbonImmutable $startDate, CarbonImmutable $endDate): Collection;
+    public function getInProgressTasks(): Collection;
 
     /**
-     * Timeouts started inside the range and every timeout still open.
-     *
-     * @return array{timeouts: Collection<int, WeeklyPlanTaskTimeout>, openTimeouts: Collection<int, WeeklyPlanTaskTimeout>}
+     * Weekly plan by id, or the plan of the current ISO week when no id is given.
      */
-    public function getTimeoutsInRange(CarbonImmutable $startDate, CarbonImmutable $endDate): array;
+    public function resolveWeeklyPlan(?string $weeklyPlanId): WeeklyPlan;
+
+    /**
+     * Finished tasks of a weekly plan, with line, SKU, client and recorded sums.
+     *
+     * @return Collection<int, WeeklyPlanTask>
+     */
+    public function getFinishedTasksByWeeklyPlan(WeeklyPlan $weeklyPlan): Collection;
+
+    /**
+     * Tasks of a weekly plan scheduled on a day (operation date set), with their line.
+     *
+     * @return Collection<int, WeeklyPlanTask>
+     */
+    public function getScheduledTasksByWeeklyPlan(WeeklyPlan $weeklyPlan): Collection;
 }

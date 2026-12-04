@@ -3,73 +3,40 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ResponseHandler;
-use App\Http\Requests\Dashboards\DashboardRangeRequest;
-use App\Http\Resources\Dashboards\DashboardClientsResource;
-use App\Http\Resources\Dashboards\DashboardDailyTrendResource;
-use App\Http\Resources\Dashboards\DashboardLinesResource;
-use App\Http\Resources\Dashboards\DashboardSummaryResource;
-use App\Http\Resources\Dashboards\DashboardTimeoutsResource;
+use App\Http\Requests\Dashboards\DashboardWeeklyPlanRequest;
+use App\Http\Resources\Dashboards\DashboardInProgressTasksResource;
+use App\Http\Resources\Dashboards\DashboardWeeklyFinishedTasksResource;
+use App\Http\Resources\Dashboards\DashboardWeeklyLineComplianceResource;
 use App\Interfaces\Dashboards\DashboardsServiceInterface;
 
 class DashboardsController extends Controller
 {
     /**
-     * General KPIs and task count per status.
+     * Summary of every task in progress.
      */
-    public function getSummary(DashboardRangeRequest $request, DashboardsServiceInterface $service)
+    public function getInProgressTasks(DashboardsServiceInterface $service)
     {
         try {
-            [$startDate, $endDate] = $service->resolveDateRange($request->validated('startDate'), $request->validated('endDate'));
-            $data = $service->getTasksInRange($startDate, $endDate);
+            $tasks = $service->getInProgressTasks();
 
-            return ResponseHandler::success(new DashboardSummaryResource($data), 'Resumen Obtenido Correctamente', 200);
+            return ResponseHandler::success(new DashboardInProgressTasksResource($tasks), 'Tareas en Progreso Obtenidas Correctamente', 200);
         } catch (\Throwable $th) {
             return ResponseHandler::error($th);
         }
     }
 
     /**
-     * KPIs per production line.
+     * Summary of the finished tasks of a weekly plan (current week by default).
      */
-    public function getLines(DashboardRangeRequest $request, DashboardsServiceInterface $service)
+    public function getWeeklyFinishedTasks(DashboardWeeklyPlanRequest $request, DashboardsServiceInterface $service)
     {
         try {
-            [$startDate, $endDate] = $service->resolveDateRange($request->validated('startDate'), $request->validated('endDate'));
-            $data = $service->getTasksInRange($startDate, $endDate);
-
-            return ResponseHandler::success(new DashboardLinesResource($data), 'Indicadores por Línea Obtenidos Correctamente', 200);
-        } catch (\Throwable $th) {
-            return ResponseHandler::error($th);
-        }
-    }
-
-    /**
-     * Downtime by reason and line, and the timeouts open right now.
-     */
-    public function getTimeouts(DashboardRangeRequest $request, DashboardsServiceInterface $service)
-    {
-        try {
-            [$startDate, $endDate] = $service->resolveDateRange($request->validated('startDate'), $request->validated('endDate'));
-            $data = $service->getTimeoutsInRange($startDate, $endDate);
-
-            return ResponseHandler::success(new DashboardTimeoutsResource($data), 'Tiempos Muertos Obtenidos Correctamente', 200);
-        } catch (\Throwable $th) {
-            return ResponseHandler::error($th);
-        }
-    }
-
-    /**
-     * Production per day of the range.
-     */
-    public function getDailyTrend(DashboardRangeRequest $request, DashboardsServiceInterface $service)
-    {
-        try {
-            [$startDate, $endDate] = $service->resolveDateRange($request->validated('startDate'), $request->validated('endDate'));
-            $tasks = $service->getTasksInRange($startDate, $endDate);
+            $weeklyPlan = $service->resolveWeeklyPlan($request->validated('weeklyPlanId'));
+            $tasks = $service->getFinishedTasksByWeeklyPlan($weeklyPlan);
 
             return ResponseHandler::success(
-                new DashboardDailyTrendResource(['tasks' => $tasks, 'startDate' => $startDate, 'endDate' => $endDate]),
-                'Tendencia Diaria Obtenida Correctamente',
+                new DashboardWeeklyFinishedTasksResource(['weeklyPlan' => $weeklyPlan, 'tasks' => $tasks]),
+                'Tareas Finalizadas de la Semana Obtenidas Correctamente',
                 200
             );
         } catch (\Throwable $th) {
@@ -78,15 +45,19 @@ class DashboardsController extends Controller
     }
 
     /**
-     * Production per client and SKU.
+     * Scheduled vs finished tasks per line of a weekly plan (current week by default).
      */
-    public function getClients(DashboardRangeRequest $request, DashboardsServiceInterface $service)
+    public function getWeeklyLineCompliance(DashboardWeeklyPlanRequest $request, DashboardsServiceInterface $service)
     {
         try {
-            [$startDate, $endDate] = $service->resolveDateRange($request->validated('startDate'), $request->validated('endDate'));
-            $data = $service->getTasksInRange($startDate, $endDate);
+            $weeklyPlan = $service->resolveWeeklyPlan($request->validated('weeklyPlanId'));
+            $tasks = $service->getScheduledTasksByWeeklyPlan($weeklyPlan);
 
-            return ResponseHandler::success(new DashboardClientsResource($data), 'Producción por Cliente Obtenida Correctamente', 200);
+            return ResponseHandler::success(
+                new DashboardWeeklyLineComplianceResource(['weeklyPlan' => $weeklyPlan, 'tasks' => $tasks]),
+                'Cumplimiento por Línea Obtenido Correctamente',
+                200
+            );
         } catch (\Throwable $th) {
             return ResponseHandler::error($th);
         }
