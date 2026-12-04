@@ -7,6 +7,7 @@ use App\Providers\BiometricQueries\BiometricQueriesProvider;
 use App\Providers\CaptureFields\CaptureFieldsProvider;
 use App\Providers\Clients\ClientsProvider;
 use App\Providers\DailyLineReports\DailyLineReportsProvider;
+use App\Providers\Dashboards\DashboardsProvider;
 use App\Providers\DraftWeeklyPlans\DraftWeeklyPlansProvider;
 use App\Providers\DraftWeeklyPlanTasks\DraftWeeklyPlanTasksProvider;
 use App\Providers\LineDependencies\LineDependenciesProvider;
@@ -45,6 +46,7 @@ return [
     CaptureFieldsProvider::class,
     ClientsProvider::class,
     DailyLineReportsProvider::class,
+    DashboardsProvider::class,
     DraftWeeklyPlanTasksProvider::class,
     DraftWeeklyPlansProvider::class,
     LineDependenciesProvider::class,

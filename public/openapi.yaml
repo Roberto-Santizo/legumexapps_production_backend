@@ -92,6 +92,19 @@ tags:
       y sus tomas de rendimiento (`pallet`, `lot`, `product`). Las conversaciones son por usuario: cada
       usuario solo ve, continúa y borra las suyas. Proveedor y modelo se configuran por `.env`
       (`AI_ASSISTANT_PROVIDER`, `AI_ASSISTANT_MODEL`).
+  - name: Dashboards
+    description: |
+      Indicadores de solo lectura para el dashboard de operación. Requieren el permiso `dashboards.view`
+      (los `admin` siempre pasan).
+
+      **Semana.** Los endpoints semanales aceptan `?weeklyPlanId=`; sin él se usa el plan de la semana ISO
+      actual (404 si no existe).
+
+      **Métricas.**
+      - Libras planificadas = `boxes × presentación del SKU`.
+      - Libras registradas = peso neto de tarimas + libras recortadas de lotes y productos.
+      - Horas reales = `end_date − start_date` de la tarea.
+      - Los porcentajes son `null` cuando el denominador es 0. Valores redondeados a 2 decimales.
 
 paths:
   # ───────────────────────────── AUTH ─────────────────────────────
@@ -3820,6 +3833,74 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/ServerError' }
 
+  # ───────────────────────────── DASHBOARDS ─────────────────────────────
+  /dashboards/inProgressTasks:
+    get:
+      tags: [Dashboards]
+      summary: Resumen de tareas en progreso
+      description: Todas las tareas en estado 4, sin importar su `operation_date`, ordenadas por `line_code`.
+      responses:
+        '200':
+          description: Tareas en Progreso Obtenidas Correctamente
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      data: { $ref: '#/components/schemas/DashboardInProgressTasks' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
+  /dashboards/weeklyFinishedTasks:
+    get:
+      tags: [Dashboards]
+      summary: Resumen de tareas finalizadas de la semana
+      description: Tareas en estado 5 del plan semanal, ordenadas por `end_date`.
+      parameters:
+        - $ref: '#/components/parameters/DashboardWeeklyPlanId'
+      responses:
+        '200':
+          description: Tareas Finalizadas de la Semana Obtenidas Correctamente
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      data: { $ref: '#/components/schemas/DashboardWeeklyFinishedTasks' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
+  /dashboards/weeklyLineCompliance:
+    get:
+      tags: [Dashboards]
+      summary: Cumplimiento por línea de la semana (programado vs finalizado)
+      description: |
+        Programadas = tareas del plan con `operation_date`. Finalizadas = estado 5.
+        `finished_boxes` suma `produced_boxes` de las finalizadas. Líneas ordenadas por `line_code`.
+      parameters:
+        - $ref: '#/components/parameters/DashboardWeeklyPlanId'
+      responses:
+        '200':
+          description: Cumplimiento por Línea Obtenido Correctamente
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      data: { $ref: '#/components/schemas/DashboardWeeklyLineCompliance' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -3850,6 +3931,11 @@ components:
       in: query
       schema: { type: integer, minimum: 1, default: 1 }
       description: Página a obtener (solo con `limit`).
+    DashboardWeeklyPlanId:
+      name: weeklyPlanId
+      in: query
+      schema: { type: integer }
+      description: Plan semanal a consultar. Por defecto el de la semana ISO actual.
 
   requestBodies:
     UploadFile:
@@ -4656,3 +4742,124 @@ components:
         role: { type: string, enum: [user, assistant] }
         content: { type: string, description: Texto del mensaje (markdown en las respuestas del asistente) }
         created_at: { type: string, examples: ['10-11-2026 15:02'] }
+
+    # ── Dashboards ──
+    DashboardWeekRef:
+      type: object
+      properties:
+        weekly_plan_id: { type: integer }
+        week: { type: integer }
+        year: { type: integer }
+    DashboardInProgressTasks:
+      type: object
+      properties:
+        tasks_count: { type: integer }
+        lines_count: { type: integer, description: Líneas distintas con tareas en progreso }
+        open_timeouts_count: { type: integer, description: Tareas con un tiempo muerto abierto }
+        planned_boxes: { type: integer }
+        planned_hours: { type: number }
+        planned_pounds: { type: number }
+        recorded_pounds: { type: number }
+        pounds_progress_pct: { type: [number, 'null'] }
+        tasks: { type: array, items: { $ref: '#/components/schemas/DashboardInProgressTask' } }
+    DashboardInProgressTask:
+      type: object
+      properties:
+        id: { type: integer }
+        operation_date: { type: [string, 'null'], format: date }
+        line_id: { type: integer }
+        line_code: { type: string }
+        line_name: { type: string }
+        sku_code: { type: string }
+        product_name: { type: string }
+        client_name: { type: [string, 'null'] }
+        boxes: { type: integer }
+        planned_hours: { type: number }
+        start_date: { type: [string, 'null'], examples: ['2026-12-04 07:30:00'] }
+        elapsed_hours: { type: [number, 'null'], description: Horas desde `start_date` hasta ahora }
+        hours_progress_pct: { type: [number, 'null'], description: '`elapsed_hours / planned_hours × 100`' }
+        planned_pounds: { type: number }
+        recorded_pounds: { type: number }
+        pounds_progress_pct: { type: [number, 'null'] }
+        open_timeout:
+          type: [object, 'null']
+          properties:
+            id: { type: integer }
+            timeout_name: { type: [string, 'null'] }
+            start_date: { type: [string, 'null'] }
+            elapsed_hours: { type: [number, 'null'] }
+    DashboardWeeklyFinishedTasks:
+      allOf:
+        - $ref: '#/components/schemas/DashboardWeekRef'
+        - type: object
+          properties:
+            finished_tasks: { type: integer }
+            planned_boxes: { type: integer }
+            produced_boxes: { type: integer }
+            boxes_progress_pct: { type: [number, 'null'] }
+            produced_pallets: { type: number }
+            recorded_pounds: { type: number }
+            waste_pounds: { type: number }
+            planned_hours: { type: number }
+            actual_hours: { type: number }
+            hours_efficiency_pct: { type: [number, 'null'], description: '`planned_hours / actual_hours × 100`' }
+            timeout_hours: { type: number }
+            by_day:
+              type: array
+              description: Días con tareas finalizadas, por `operation_date` ascendente.
+              items:
+                type: object
+                properties:
+                  date: { type: string, format: date }
+                  finished_tasks: { type: integer }
+                  produced_boxes: { type: integer }
+            tasks: { type: array, items: { $ref: '#/components/schemas/DashboardFinishedTask' } }
+    DashboardFinishedTask:
+      type: object
+      properties:
+        id: { type: integer }
+        operation_date: { type: [string, 'null'], format: date }
+        line_id: { type: integer }
+        line_code: { type: string }
+        line_name: { type: string }
+        sku_code: { type: string }
+        product_name: { type: string }
+        client_name: { type: [string, 'null'] }
+        boxes: { type: integer }
+        produced_boxes: { type: integer }
+        boxes_progress_pct: { type: [number, 'null'] }
+        recorded_pounds: { type: number }
+        waste_pounds: { type: number }
+        planned_hours: { type: number }
+        actual_hours: { type: [number, 'null'] }
+        hours_efficiency_pct: { type: [number, 'null'] }
+        timeout_hours: { type: number }
+        start_date: { type: [string, 'null'] }
+        end_date: { type: [string, 'null'] }
+    DashboardCompliance:
+      type: object
+      properties:
+        scheduled_tasks: { type: integer }
+        finished_tasks: { type: integer }
+        in_progress_tasks: { type: integer }
+        pending_tasks: { type: integer, description: Programadas que no están en progreso ni finalizadas }
+        tasks_compliance_pct: { type: [number, 'null'], description: '`finished_tasks / scheduled_tasks × 100`' }
+        scheduled_boxes: { type: integer }
+        finished_boxes: { type: integer }
+        boxes_compliance_pct: { type: [number, 'null'], description: '`finished_boxes / scheduled_boxes × 100`' }
+    DashboardWeeklyLineCompliance:
+      allOf:
+        - $ref: '#/components/schemas/DashboardWeekRef'
+        - $ref: '#/components/schemas/DashboardCompliance'
+        - type: object
+          properties:
+            lines:
+              type: array
+              items:
+                allOf:
+                  - type: object
+                    properties:
+                      line_id: { type: integer }
+                      line_code: { type: string }
+                      line_name: { type: string }
+                  - $ref: '#/components/schemas/DashboardCompliance'

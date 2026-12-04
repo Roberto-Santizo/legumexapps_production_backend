@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\WeeklyPlanTasks;
 
+use App\Models\WeeklyPlanTask;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -12,14 +13,6 @@ class WeeklyPlanTaskResource extends JsonResource
      *
      * @return array<string, mixed>
      */
-    private $statusMessages = [
-        1 => 'Pendiente Entrega Material de Empaque',
-        2 => 'Lista para confirmación de asignaciónes',
-        3 => 'Lista para ejecución',
-        4 => 'En Progreso',
-        5 => 'Finalizada',
-    ];
-
     public function toArray(Request $request): array
     {
         return [
@@ -47,7 +40,7 @@ class WeeklyPlanTaskResource extends JsonResource
             'sku_client' => $this->performance->sku->client->name,
             'line_name' => $this->performance->line->name,
             'line_code' => $this->performance->line->code,
-            'status_message' => $this->statusMessages[$this->status],
+            'status_message' => WeeklyPlanTask::STATUS_LABELS[$this->status],
             'status' => $this->status,
             'positions' => $this->performance->positions->count(),
         ];

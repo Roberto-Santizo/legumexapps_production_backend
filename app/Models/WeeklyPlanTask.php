@@ -13,6 +13,23 @@ class WeeklyPlanTask extends Model
 {
     public const LOGGED_FIELDS = ['boxes', 'operation_date', 'line_sku_id'];
 
+    public const STATUS_IN_PROGRESS = 4;
+
+    public const STATUS_FINISHED = 5;
+
+    /**
+     * Human readable label of each task status.
+     *
+     * @var array<int, string>
+     */
+    public const STATUS_LABELS = [
+        1 => 'Pendiente Entrega Material de Empaque',
+        2 => 'Lista para confirmación de asignaciónes',
+        3 => 'Lista para ejecución',
+        self::STATUS_IN_PROGRESS => 'En Progreso',
+        self::STATUS_FINISHED => 'Finalizada',
+    ];
+
     protected $casts = [
         'operation_date' => 'datetime',
     ];
