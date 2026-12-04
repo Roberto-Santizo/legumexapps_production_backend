@@ -9,7 +9,7 @@ use Illuminate\Support\Collection;
 
 interface WeeklyPlanTasksServiceInterface
 {
-    public function createWeeklyPlanTask(array $data);
+    public function createWeeklyPlanTask(array $data, mixed $user);
 
     public function getWeeklyPlanTasks(?string $limit, Request $request);
 

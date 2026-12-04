@@ -40,7 +40,7 @@ class WeeklyPlanTasksController extends Controller
     {
         try {
             $data = $request->validated();
-            $result = $service->createWeeklyPlanTask($data);
+            $result = $service->createWeeklyPlanTask($data, $request->user());
 
             return ResponseHandler::success($result, 'Tarea del Plan Semanal Creada Correctamente', 201);
         } catch (\Throwable $th) {

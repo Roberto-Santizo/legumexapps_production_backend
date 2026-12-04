@@ -25,8 +25,6 @@ class EndWeeklyPlanTaskRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'produced_boxes' => ['required', 'integer', 'min:0'],
-            'weighed_pounds' => ['required', 'numeric', 'min:0'],
             'waste_pounds' => [$this->capturesByPallet() ? 'required' : 'nullable', 'numeric', 'min:0'],
         ];
     }
@@ -34,14 +32,6 @@ class EndWeeklyPlanTaskRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'produced_boxes.required' => 'Las cajas producidas son obligatorias.',
-            'produced_boxes.integer' => 'Las cajas producidas deben ser un número entero.',
-            'produced_boxes.min' => 'Las cajas producidas no pueden ser negativas.',
-
-            'weighed_pounds.required' => 'Las libras pesadas son obligatorias.',
-            'weighed_pounds.numeric' => 'Las libras pesadas deben ser un valor numérico.',
-            'weighed_pounds.min' => 'Las libras pesadas no pueden ser negativas.',
-
             'waste_pounds.required' => 'Las libras de desecho son obligatorias.',
             'waste_pounds.numeric' => 'Las libras de desecho deben ser un valor numérico.',
             'waste_pounds.min' => 'Las libras de desecho no pueden ser negativas.',

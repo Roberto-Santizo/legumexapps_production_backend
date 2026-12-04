@@ -36,7 +36,7 @@ class DraftWeeklyPlanTasksController extends Controller
     {
         try {
             $data = $request->validated();
-            $result = $service->createDraftWeeklyPlanTask($data);
+            $result = $service->createDraftWeeklyPlanTask($data, $request->user());
 
             return ResponseHandler::success($result, 'Tarea del Plan Borrador Creada Correctamente', 201);
         } catch (\Throwable $th) {

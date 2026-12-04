@@ -13,7 +13,7 @@ use Override;
 class DraftWeeklyPlanTasksService implements DraftWeeklyPlanTasksServiceInterface
 {
     #[Override]
-    public function createDraftWeeklyPlanTask(array $data)
+    public function createDraftWeeklyPlanTask(array $data, mixed $user)
     {
         $hours = isset($data['line_id']) ? $this->calculateHours($data) : 0;
 
@@ -25,6 +25,7 @@ class DraftWeeklyPlanTasksService implements DraftWeeklyPlanTasksServiceInterfac
             'draft_weekly_plan_id' => $data['draft_weekly_plan_id'],
             'line_id' => $data['line_id'] ?? null,
             'sku_id' => $data['sku_id'],
+            'created_by' => $user->id
         ];
 
         return DraftWeeklyPlanTask::create($payload);
