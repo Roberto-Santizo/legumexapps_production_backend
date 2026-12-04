@@ -72,7 +72,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 
         if ($request->query('skuCode')) {
             $query->whereHas('performance.sku', function ($sku) use ($request) {
-                $sku->where('code', 'LIKE', '%'.$request->query('skuCode').'%');
+                $sku->where('code', 'LIKE', '%' . $request->query('skuCode') . '%');
             });
         }
 
@@ -96,7 +96,10 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
     {
         $weeklyPlanTask = WeeklyPlanTask::with('openTimeout')
             ->withSum('performanceRecords', 'net_weight')
+            ->withSum('performanceRecords', 'scale_weight')
+            ->withSum('performanceRecords', 'boxes')
             ->withSum('lotRecords', 'trimmed_lbs')
+            ->withSum('lotRecords', 'intake_lbs')
             ->withSum('productRecords', 'trimmed_lbs')
             ->withSum('timeouts', 'duration_hours')
             ->find($id);
@@ -242,7 +245,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
     #[Override]
     public function startWeeklyPlanTask(string $id)
     {
-        return $this->transitionWeeklyPlanTask($id, 3, 4, fn () => [
+        return $this->transitionWeeklyPlanTask($id, 3, 4, fn() => [
             'start_date' => now(),
         ], 'Solo se puede iniciar una tarea lista para ejecución');
     }
@@ -258,22 +261,63 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
     #[Override]
     public function endWeeklyPlanTask(string $id, array $data)
     {
-        return $this->transitionWeeklyPlanTask($id, 4, 5, function (WeeklyPlanTask $task) use ($data) {
-            if ($task->openTimeout()->exists()) {
-                throw new BadRequestError('No se puede finalizar la tarea con un tiempo muerto abierto');
-            }
+        $task = $this->getWeeklyPlanTaskById($id);
+        if ($task->status == 5) throw new BadRequestError("La tarea ya fue cerrada", 400);
 
-            $boxesPerPallet = $task->performance?->sku?->boxes_per_pallet;
+        switch ($task->performance->line->capture_type->value) {
+            case 'lot':
+                $this->endWeeklyPlanLotTask($task);
+                break;
+            case 'product':
+                $this->endWeeklyPlanProductTask($task);
+                break;
+            case 'pallet':
+                $this->endWeeklyPlanPalletTask($task, $data);
+                break;
+            default:
+                break;
+        }
 
-            return [
-                'produced_boxes' => $data['produced_boxes'],
-                'produced_pallets' => $boxesPerPallet ? $data['produced_boxes'] / $boxesPerPallet : 0,
-                'weighed_pounds' => $data['weighed_pounds'],
-                'waste_pounds' => array_key_exists('waste_pounds', $data) ? $data['waste_pounds'] : $task->waste_pounds,
-                'end_date' => now(),
-            ];
-        }, 'Solo se puede finalizar una tarea en progreso');
+        return $task;
     }
+
+    public function endWeeklyPlanLotTask(mixed $task)
+    {
+        $sku = $task->performance->sku;
+
+        $task->weighed_pounds = $task['lot_records_sum_intake_lbs'];
+        $task->produced_boxes = $task['lot_records_sum_trimmed_lbs'] / $sku->presentation;
+        $task->produced_pallets =  $sku->boxes_per_pallet ? $task->produced_boxes / $sku->boxes_per_pallet : 0;
+        $this->closeWeeklyPlanTask($task, 5);
+        return $task;
+    }
+
+    public function endWeeklyPlanPalletTask(mixed $task, array $data)
+    {
+        $task->weighed_pounds = $task['performance_records_sum_scale_weight'];
+        $task->produced_boxes = $task['performance_records_sum_boxes'];
+        $task->produced_pallets =  $task->produced_boxes / $task->performance->sku->boxes_per_pallet;
+        $task->waste_pounds = $data['waste_pounds'];
+        $this->closeWeeklyPlanTask($task, 5);
+        return $task;
+    }
+
+    public function endWeeklyPlanProductTask(mixed $task)
+    {
+        $task->weighed_pounds = 0;
+        $task->produced_boxes = 0;
+        $task->produced_pallets  = 0;
+        $this->closeWeeklyPlanTask($task, 5);
+        return $task;
+    }
+
+    public function closeWeeklyPlanTask(mixed $task, int $status)
+    {
+        $task->end_date = now();
+        $task->status = $status;
+        $task->save();
+    }
+
 
     /**
      * Records can only be captured on lines of the given family that already have their capture fields configured.
