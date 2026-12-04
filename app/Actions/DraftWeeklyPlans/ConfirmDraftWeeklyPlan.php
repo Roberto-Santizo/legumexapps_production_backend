@@ -53,6 +53,7 @@ class ConfirmDraftWeeklyPlan
                     'operation_date' => $task->operation_date,
                     'weekly_plan_id' => $plan->id,
                     'line_sku_id' => $performance->id,
+                    'created_by' => $task->created_by
                 ]);
             }
 

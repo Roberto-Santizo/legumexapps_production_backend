@@ -20,7 +20,7 @@ use Override;
 class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 {
     #[Override]
-    public function createWeeklyPlanTask(array $data)
+    public function createWeeklyPlanTask(array $data, mixed $user)
     {
         $performance = LineSku::find($data['line_sku_id'], ['*'])->load(['sku']);
         $sku = $performance->sku;
@@ -34,6 +34,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
             'operation_date' => $data['operation_date'],
             'weekly_plan_id' => $data['weekly_plan_id'],
             'line_sku_id' => $data['line_sku_id'],
+            'created_by' => $user->id
         ];
 
         $weeklyPlanTask = WeeklyPlanTask::create($payload);

@@ -6,7 +6,7 @@ use Illuminate\Http\Request;
 
 interface DraftWeeklyPlanTasksServiceInterface
 {
-    public function createDraftWeeklyPlanTask(array $data);
+    public function createDraftWeeklyPlanTask(array $data, mixed $user);
 
     public function getDraftWeeklyPlanTasks(?string $limit, Request $request);
 

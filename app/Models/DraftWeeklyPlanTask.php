@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
-#[Fillable(['boxes', 'destination', 'hours', 'operation_date', 'draft_weekly_plan_id', 'sku_id', 'line_id'])]
+#[Fillable(['boxes', 'destination', 'hours', 'operation_date', 'draft_weekly_plan_id', 'sku_id', 'line_id', 'created_by'])]
 class DraftWeeklyPlanTask extends Model
 {
     protected $casts = [
