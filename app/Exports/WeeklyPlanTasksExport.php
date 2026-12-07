@@ -12,11 +12,20 @@ use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class WeeklyPlanTasksExport implements FromCollection, ShouldAutoSize, WithColumnFormatting, WithHeadings, WithMapping, WithStrictNullComparison, WithStyles
 {
     private const DECIMAL_FORMAT = '0.00';
+
+    private const HEADER_FILL_COLOR = 'FF4472C4';
+
+    private const HEADER_FONT_COLOR = 'FFFFFFFF';
+
+    private const HEADER_BORDER_COLOR = 'FF8EA9DB';
 
     /**
      * @param  Collection<int, WeeklyPlanTask>  $tasks
@@ -37,11 +46,10 @@ class WeeklyPlanTasksExport implements FromCollection, ShouldAutoSize, WithColum
     public function headings(): array
     {
         return [
-            'FECHA DE OPERACIÓN',
-            'LÍNEA',
-            'CÓDIGO DE LÍNEA',
             'SKU',
             'DESCRIPCIÓN',
+            'FECHA DE OPERACIÓN',
+            'LÍNEA',
             'CLIENTE',
             'CAJAS PLANIFICADAS',
             'CAJAS PRODUCIDAS',
@@ -67,11 +75,10 @@ class WeeklyPlanTasksExport implements FromCollection, ShouldAutoSize, WithColum
         $line = $task->performance?->line;
 
         return [
-            $task->operation_date ? Date::dateTimeToExcel($task->operation_date) : 'SIN PROGRAMACIÓN',
-            $line?->name,
-            $line?->code,
             $sku?->code,
             $sku?->product_name,
+            $task->operation_date ? Date::dateTimeToExcel($task->operation_date) : 'SIN PROGRAMACIÓN',
+            $line?->name,
             $sku?->client?->name,
             $this->toInteger($task->boxes),
             $this->toInteger($task->produced_boxes),
@@ -93,7 +100,7 @@ class WeeklyPlanTasksExport implements FromCollection, ShouldAutoSize, WithColum
     public function columnFormats(): array
     {
         return [
-            'A' => 'dd-mm-yyyy',
+            'C' => 'dd-mm-yyyy',
             'G' => '0',
             'H' => '0',
             'I' => self::DECIMAL_FORMAT,
@@ -106,13 +113,36 @@ class WeeklyPlanTasksExport implements FromCollection, ShouldAutoSize, WithColum
     }
 
     /**
-     * @return array<int, array<string, array<string, bool>>>
+     * Encabezados con el estilo por defecto de tabla de Excel (Table Style Medium 2).
+     *
+     * @return array<int, array<string, mixed>>
      */
     public function styles(Worksheet $sheet): array
     {
-        return [
-            1 => ['font' => ['bold' => true]],
-        ];
+        $headerRange = 'A1:'.$sheet->getHighestColumn().'1';
+
+        $sheet->getStyle($headerRange)->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['argb' => self::HEADER_FONT_COLOR]],
+            'fill' => [
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => ['argb' => self::HEADER_FILL_COLOR],
+            ],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+            ],
+            'borders' => [
+                'allBorders' => [
+                    'borderStyle' => Border::BORDER_THIN,
+                    'color' => ['argb' => self::HEADER_BORDER_COLOR],
+                ],
+            ],
+        ]);
+
+        $sheet->setAutoFilter($headerRange);
+        $sheet->freezePane('A2');
+
+        return [];
     }
 
     private function toInteger(mixed $value): ?int
