@@ -99,6 +99,7 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
         $row = self::HEADER_LAST_ROW + 2;
         $row = $this->writeProductionSection($sheet, $row, $productionColumns);
         $row = $this->writeTimeoutsSection($sheet, $row);
+        $this->writePackingMaterialSection($sheet, $row);
 
         $this->setColumnWidths($sheet, $lastColumn);
     }
@@ -287,6 +288,57 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
         $this->styleTable($sheet, $headerRow, $totalRow, $lastColumn);
 
         return $totalRow + 2;
+    }
+
+    /**
+     * Sección 3: una fila por item de la receta de empaque del SKU. CONSUMO es la receta teórica; los daños y el
+     * tipo se llenan a mano y % DESPERDICIO se recalcula con fórmula.
+     */
+    private function writePackingMaterialSection(Worksheet $sheet, int $row): int
+    {
+        $headings = ['CÓDIGO', 'DESCRIPCIÓN', 'TIPO', 'CONSUMO', 'DAÑO EN LÍNEA', 'DAÑO DE FÁBRICA', '% DESPERDICIO'];
+        $lastColumn = self::FIRST_COLUMN + count($headings) - 1;
+        $sku = $this->task->performance?->sku;
+        $recipeItems = $sku?->packingMaterialItems ?? collect();
+        $boxes = $this->task->status == WeeklyPlanTask::STATUS_FINISHED ? $this->task->produced_boxes : $this->task->boxes;
+
+        $this->writeSectionTitle($sheet, $row, $lastColumn, '3. MATERIAL DE EMPAQUE');
+        $headerRow = $row + 2;
+        $this->writeTableHeader($sheet, $headerRow, $headings);
+
+        $currentRow = $headerRow;
+        foreach ($recipeItems as $recipeItem) {
+            $currentRow++;
+            $consumptionCell = $this->cell(self::FIRST_COLUMN + 3, $currentRow);
+            $lineDamageCell = $this->cell(self::FIRST_COLUMN + 4, $currentRow);
+            $factoryDamageCell = $this->cell(self::FIRST_COLUMN + 5, $currentRow);
+            $wasteCell = $this->cell(self::FIRST_COLUMN + 6, $currentRow);
+
+            $this->writeValue($sheet, $this->cell(self::FIRST_COLUMN, $currentRow), $recipeItem->item?->code);
+            $this->writeValue($sheet, $this->cell(self::FIRST_COLUMN + 1, $currentRow), $recipeItem->item?->name);
+            $this->writeValue($sheet, $consumptionCell, $this->calculateConsumption($boxes, $sku->presentation, $recipeItem->lbs_per_item), self::DECIMAL_FORMAT);
+            $sheet->getStyle($this->range(self::FIRST_COLUMN + 4, $currentRow, self::FIRST_COLUMN + 5, $currentRow))
+                ->getNumberFormat()->setFormatCode(self::DECIMAL_FORMAT);
+            $sheet->setCellValue($wasteCell, "=IFERROR(({$lineDamageCell}+{$factoryDamageCell})/{$consumptionCell},\"\")");
+            $sheet->getStyle($wasteCell)->getNumberFormat()->setFormatCode(self::PERCENTAGE_FORMAT);
+        }
+
+        $this->styleTable($sheet, $headerRow, $currentRow, $lastColumn, hasTotalRow: false);
+
+        return $currentRow + 2;
+    }
+
+    /**
+     * Misma fórmula que `quantity` de WeeklyPlanTaskPackingMaterialItemResource, redondeada a 2 decimales;
+     * `null` si el item no define libras por unidad.
+     */
+    private function calculateConsumption(mixed $boxes, mixed $presentation, mixed $lbsPerItem): ?float
+    {
+        if ($lbsPerItem === null || (float) $lbsPerItem == 0.0) {
+            return null;
+        }
+
+        return round(((float) ($boxes ?? 0) * (float) ($presentation ?? 0)) / (float) $lbsPerItem, 2);
     }
 
     /**
