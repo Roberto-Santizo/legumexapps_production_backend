@@ -254,29 +254,29 @@ Cada paso deja el sistema funcional y es commiteable por separado.
 
 ## Criterios de aceptación
 
-- [ ] `PermissionSeeder` crea `weekly-plan-tasks.production-control` y es idempotente (correrlo dos veces no duplica).
-- [ ] `GET /weekly-plan-tasks/{id}/exportTemplate` con una tarea existente responde 200 con `Content-Type` `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`.
-- [ ] El `Content-Disposition` trae `Control de Producción {line.name} {dd-mm-yyyy}.xlsx`; con `operation_date` `null` trae `SIN PROGRAMACIÓN`.
-- [ ] Un usuario con solo `weekly-plan-tasks.view` recibe 403; con `weekly-plan-tasks.production-control` recibe 200; un admin recibe 200; sin JWT, 401.
-- [ ] Tarea inexistente → 404 JSON con el mensaje de `getWeeklyPlanTaskById`.
-- [ ] El archivo abre en Excel con una hoja cuyo nombre es el código de la línea.
-- [ ] El encabezado muestra fecha, línea, código de producto, producto, cliente, presentación, hora inicio, hora fin y turno de la tarea; tipo de proceso, auditor y horas por área aparecen con etiqueta y valor vacío.
-- [ ] Las cuatro secciones aparecen en orden: Encabezado, 1. Producción Línea, 2. Tiempos Ineficientes, 3. Material de Empaque. No aparecen tripulación, semielaborado, tabla GRN ni leyenda de colores.
-- [ ] Para una línea `pallet`, la tabla de producción tiene una fila por `WeeklyPlanTaskPerformanceRecord` de la tarea; para `lot`, por `WeeklyPlanTaskLotRecord`; para `product`, por `WeeklyPlanTaskProductRecord`.
-- [ ] Las columnas de producción coinciden en orden y etiqueta con `GET` de los `LineField` de la línea (`label` o, si está vacío, el `label` del `CaptureField`).
-- [ ] Un campo personalizado (`is_system = false`) muestra su valor de `extra_values`.
-- [ ] Las columnas `integer`/`number` son numéricas en Excel; `date` y `time` son fecha/hora reales de Excel.
-- [ ] La fila TOTAL de producción suma las columnas numéricas con `=SUM` y deja vacías `pallet_number` y las de porcentaje.
-- [ ] Una línea sin `LineField` genera la tabla con los campos de sistema de su `capture_type` más observaciones.
-- [ ] La tabla de tiempos tiene una fila por `WeeklyPlanTaskTimeout` de la tarea, ordenada por inicio; un tiempo abierto deja HORA FIN y TIEMPO HORAS vacíos; la fila TOTAL suma TIEMPO HORAS.
-- [ ] La tabla de material tiene una fila por item de la receta del SKU; CONSUMO coincide (2 decimales) con `quantity` de `GET /weekly-plan-tasks/{id}/packingMaterialItems` para una tarea no finalizada.
-- [ ] En una tarea finalizada, CONSUMO usa `produced_boxes`.
-- [ ] `lbs_per_item` `null` o `0` deja CONSUMO vacío, sin error 500.
-- [ ] Al escribir valores en DAÑO EN LÍNEA y DAÑO DE FÁBRICA en Excel, % DESPERDICIO se recalcula.
-- [ ] Una tarea sin tomas, sin tiempos y sin receta descarga con 200, con las tres tablas vacías (solo encabezados y filas TOTAL).
-- [ ] El número de consultas no crece con la cantidad de tomas, tiempos o items (sin N+1).
-- [ ] `public/openapi.yaml` documenta el endpoint.
-- [ ] `vendor/bin/pint --dirty --format agent` no reporta cambios pendientes.
+- [X] `PermissionSeeder` crea `weekly-plan-tasks.production-control` y es idempotente (correrlo dos veces no duplica).
+- [X] `GET /weekly-plan-tasks/{id}/exportTemplate` con una tarea existente responde 200 con `Content-Type` `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`.
+- [X] El `Content-Disposition` trae `Control de Producción {line.name} {dd-mm-yyyy}.xlsx`; con `operation_date` `null` trae `SIN PROGRAMACIÓN`.
+- [X] Un usuario con solo `weekly-plan-tasks.view` recibe 403; con `weekly-plan-tasks.production-control` recibe 200; un admin recibe 200; sin JWT, 401.
+- [X] Tarea inexistente → 404 JSON con el mensaje de `getWeeklyPlanTaskById`.
+- [X] El archivo abre en Excel con una hoja cuyo nombre es el código de la línea.
+- [X] El encabezado muestra fecha, línea, código de producto, producto, cliente, presentación, hora inicio, hora fin y turno de la tarea; tipo de proceso, auditor y horas por área aparecen con etiqueta y valor vacío.
+- [X] Las cuatro secciones aparecen en orden: Encabezado, 1. Producción Línea, 2. Tiempos Ineficientes, 3. Material de Empaque. No aparecen tripulación, semielaborado, tabla GRN ni leyenda de colores.
+- [X] Para una línea `pallet`, la tabla de producción tiene una fila por `WeeklyPlanTaskPerformanceRecord` de la tarea; para `lot`, por `WeeklyPlanTaskLotRecord`; para `product`, por `WeeklyPlanTaskProductRecord`.
+- [X] Las columnas de producción coinciden en orden y etiqueta con `GET` de los `LineField` de la línea (`label` o, si está vacío, el `label` del `CaptureField`).
+- [X] Un campo personalizado (`is_system = false`) muestra su valor de `extra_values`.
+- [X] Las columnas `integer`/`number` son numéricas en Excel; `date` y `time` son fecha/hora reales de Excel.
+- [X] La fila TOTAL de producción suma las columnas numéricas con `=SUM` y deja vacías `pallet_number` y las de porcentaje.
+- [X] Una línea sin `LineField` genera la tabla con los campos de sistema de su `capture_type` más observaciones.
+- [X] La tabla de tiempos tiene una fila por `WeeklyPlanTaskTimeout` de la tarea, ordenada por inicio; un tiempo abierto deja HORA FIN y TIEMPO HORAS vacíos; la fila TOTAL suma TIEMPO HORAS.
+- [X] La tabla de material tiene una fila por item de la receta del SKU; CONSUMO coincide (2 decimales) con `quantity` de `GET /weekly-plan-tasks/{id}/packingMaterialItems` para una tarea no finalizada.
+- [X] En una tarea finalizada, CONSUMO usa `produced_boxes`.
+- [X] `lbs_per_item` `null` o `0` deja CONSUMO vacío, sin error 500.
+- [X] Al escribir valores en DAÑO EN LÍNEA y DAÑO DE FÁBRICA en Excel, % DESPERDICIO se recalcula.
+- [X] Una tarea sin tomas, sin tiempos y sin receta descarga con 200, con las tres tablas vacías (solo encabezados y filas TOTAL).
+- [X] El número de consultas no crece con la cantidad de tomas, tiempos o items (sin N+1).
+- [X] `public/openapi.yaml` documenta el endpoint.
+- [X] `vendor/bin/pint --dirty --format agent` no reporta cambios pendientes.
 
 ---
 
