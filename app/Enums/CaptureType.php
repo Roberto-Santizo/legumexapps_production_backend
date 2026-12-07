@@ -19,4 +19,16 @@ enum CaptureType: string
             self::Product => 'producto',
         };
     }
+
+    /**
+     * Name of the WeeklyPlanTask relation that holds the records captured by the family.
+     */
+    public function recordsRelation(): string
+    {
+        return match ($this) {
+            self::Pallet => 'performanceRecords',
+            self::Lot => 'lotRecords',
+            self::Product => 'productRecords',
+        };
+    }
 }
