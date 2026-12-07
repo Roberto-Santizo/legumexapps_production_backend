@@ -1,6 +1,6 @@
 # SPEC 22 — Exportar a Excel los materiales de empaque de un plan semanal
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 21
 > **Fecha:** 2026-12-07
 > **Objetivo:** Exponer `GET /weekly-plans/{id}/exportPackingMaterialItems`, que descarga un `.xlsx` con una fila por cada item de empaque de cada `WeeklyPlanTask` del `WeeklyPlan` indicado.
@@ -142,22 +142,22 @@ Cada paso deja el sistema funcional y es commiteable por separado.
 
 ## Criterios de aceptación
 
-- [ ] `GET /weekly-plans/{id}/exportPackingMaterialItems` con un plan existente responde 200 con `Content-Type` `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`.
-- [ ] El `Content-Disposition` trae `Materiales de Empaque {week}-{year}.xlsx` con la semana y año del plan.
-- [ ] El archivo abre en Excel con una hoja y encabezados A–G en el orden de esta spec, con el mismo estilo de encabezado que el export de SPEC 21.
-- [ ] El número de filas de datos es igual a la suma, sobre las tareas del plan, de la cantidad de `packingMaterialItems` del SKU de cada tarea.
-- [ ] Ninguna fila trae tareas de otro plan; se incluyen tareas de cualquier `status` y sin `operation_date`.
-- [ ] Tareas sin SKU o con SKU sin items no generan filas ni error.
-- [ ] La columna C es fecha real de Excel (`dd-mm-yyyy`); las tareas sin fecha muestran `SIN PROGRAMACIÓN`.
-- [ ] Las filas están ordenadas por SKU, descripción, fecha (sin fecha al final), código de material, material, cantidad, destino.
-- [ ] La columna F es numérica (se puede sumar en Excel); queda vacía cuando `lbs_per_item` es `null` o `0`, sin error 500.
-- [ ] Para una tarea cualquiera, las filas de esa tarea coinciden (código, nombre, `quantity` a 2 decimales, `destination`) con `GET /weekly-plan-tasks/{id}/packingMaterialItems`.
-- [ ] Plan sin tareas o sin items → 200 con solo la fila de encabezados.
-- [ ] Plan inexistente → 404 JSON con el mensaje de `getWeeklyPlanById`.
-- [ ] Sin JWT → 401; usuario sin `weekly-plans.view` → 403.
-- [ ] El número de consultas no crece con la cantidad de tareas (sin N+1).
-- [ ] `public/openapi.yaml` documenta el endpoint.
-- [ ] `vendor/bin/pint --dirty --format agent` no reporta cambios pendientes.
+- [X] `GET /weekly-plans/{id}/exportPackingMaterialItems` con un plan existente responde 200 con `Content-Type` `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`.
+- [X] El `Content-Disposition` trae `Materiales de Empaque {week}-{year}.xlsx` con la semana y año del plan.
+- [X] El archivo abre en Excel con una hoja y encabezados A–G en el orden de esta spec, con el mismo estilo de encabezado que el export de SPEC 21.
+- [X] El número de filas de datos es igual a la suma, sobre las tareas del plan, de la cantidad de `packingMaterialItems` del SKU de cada tarea.
+- [X] Ninguna fila trae tareas de otro plan; se incluyen tareas de cualquier `status` y sin `operation_date`.
+- [X] Tareas sin SKU o con SKU sin items no generan filas ni error.
+- [X] La columna C es fecha real de Excel (`dd-mm-yyyy`); las tareas sin fecha muestran `SIN PROGRAMACIÓN`.
+- [X] Las filas están ordenadas por SKU, descripción, fecha (sin fecha al final), código de material, material, cantidad, destino.
+- [X] La columna F es numérica (se puede sumar en Excel); queda vacía cuando `lbs_per_item` es `null` o `0`, sin error 500.
+- [X] Para una tarea cualquiera, las filas de esa tarea coinciden (código, nombre, `quantity` a 2 decimales, `destination`) con `GET /weekly-plan-tasks/{id}/packingMaterialItems`.
+- [X] Plan sin tareas o sin items → 200 con solo la fila de encabezados.
+- [X] Plan inexistente → 404 JSON con el mensaje de `getWeeklyPlanById`.
+- [X] Sin JWT → 401; usuario sin `weekly-plans.view` → 403.
+- [X] El número de consultas no crece con la cantidad de tareas (sin N+1).
+- [X] `public/openapi.yaml` documenta el endpoint.
+- [X] `vendor/bin/pint --dirty --format agent` no reporta cambios pendientes.
 
 ---
 
