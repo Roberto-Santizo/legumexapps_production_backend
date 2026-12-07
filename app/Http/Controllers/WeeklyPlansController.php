@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\WeeklyPlanPackingMaterialItemsExport;
 use App\Exports\WeeklyPlanTasksExport;
 use App\Helpers\ResponseHandler;
 use App\Http\Requests\WeeklyPlan\UpdateWeeklyPlanRequest;
@@ -93,6 +94,21 @@ class WeeklyPlansController extends Controller
             return Excel::download(
                 new WeeklyPlanTasksExport($data['tasks']),
                 "Planificación Semanal {$plan->week}-{$plan->year}.xlsx"
+            );
+        } catch (\Throwable $th) {
+            return ResponseHandler::error($th);
+        }
+    }
+
+    public function exportPackingMaterialItems(string $id, WeeklyPlansServiceInterface $service)
+    {
+        try {
+            $data = $service->getWeeklyPlanPackingMaterialItemsForExport($id);
+            $plan = $data['plan'];
+
+            return Excel::download(
+                new WeeklyPlanPackingMaterialItemsExport($data['tasks']),
+                "Materiales de Empaque {$plan->week}-{$plan->year}.xlsx"
             );
         } catch (\Throwable $th) {
             return ResponseHandler::error($th);

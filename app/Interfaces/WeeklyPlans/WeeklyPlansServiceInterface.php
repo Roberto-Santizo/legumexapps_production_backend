@@ -23,4 +23,9 @@ interface WeeklyPlansServiceInterface
      * @return array{plan: WeeklyPlan, tasks: Collection<int, WeeklyPlanTask>}
      */
     public function getWeeklyPlanTasksForExport(string $id): array;
+
+    /**
+     * @return array{plan: WeeklyPlan, tasks: Collection<int, WeeklyPlanTask>}
+     */
+    public function getWeeklyPlanPackingMaterialItemsForExport(string $id): array;
 }

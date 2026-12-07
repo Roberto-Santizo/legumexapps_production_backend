@@ -103,6 +103,21 @@ class WeeklyPlansService implements WeeklyPlansServiceInterface
         ];
     }
 
+    #[Override]
+    public function getWeeklyPlanPackingMaterialItemsForExport(string $id): array
+    {
+        $plan = $this->getWeeklyPlanById($id);
+
+        $tasks = $plan->tasks()
+            ->with(['performance.sku.packingMaterialItems.item', 'performance.line'])
+            ->get();
+
+        return [
+            'plan' => $plan,
+            'tasks' => $tasks,
+        ];
+    }
+
     public function validateWeeklyPlanData(int $week, int $year, string $id)
     {
         $weeklyPlan = WeeklyPlan::where('week', $week)->where('year', $year)->first();
