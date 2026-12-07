@@ -2,6 +2,8 @@
 
 namespace App\Exports;
 
+use App\Enums\CaptureFieldDataType;
+use App\Models\CaptureField;
 use App\Models\WeeklyPlanTask;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
@@ -14,6 +16,7 @@ use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Throwable;
 
@@ -44,6 +47,13 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
     private const TABLE_HEADER_FILL_COLOR = 'FFBDD7EE';
 
     private const NO_OPERATION_DATE = 'SIN PROGRAMACIÓN';
+
+    private const HEADER_LAST_ROW = 11;
+
+    /**
+     * Claves de producción numéricas que no tiene sentido sumar en la fila TOTAL.
+     */
+    private const NON_SUMMABLE_KEYS = ['pallet_number', 'recovery_pct', 'overripe_pct', 'rejection_pct'];
 
     public function __construct(private WeeklyPlanTask $task) {}
 
@@ -80,10 +90,15 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
 
     private function writeSheet(Worksheet $sheet): void
     {
-        $lastColumn = self::MIN_LAST_COLUMN;
+        $productionColumns = $this->productionColumns();
+        $lastColumn = max(self::MIN_LAST_COLUMN, self::FIRST_COLUMN + count($productionColumns) - 1);
 
         $this->writeTitle($sheet, $lastColumn);
         $this->writeHeader($sheet);
+
+        $row = self::HEADER_LAST_ROW + 2;
+        $row = $this->writeProductionSection($sheet, $row, $productionColumns);
+
         $this->setColumnWidths($sheet, $lastColumn);
     }
 
@@ -148,6 +163,184 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
             $this->writeHeaderValue($sheet, 6, 6, $row, null);
             $this->writeLabel($sheet, 7, $row, 'HORA FIN:');
             $this->writeHeaderValue($sheet, 8, 8, $row, null);
+        }
+    }
+
+    /**
+     * Columnas de producción: los LineField de la línea en su orden o, si no tiene, los campos de sistema
+     * de su capture_type más observaciones.
+     *
+     * @return array<int, array{label: string, key: string, is_system: bool, data_type: CaptureFieldDataType}>
+     */
+    private function productionColumns(): array
+    {
+        $line = $this->task->performance?->line;
+
+        if ($line === null) {
+            return [];
+        }
+
+        if ($line->lineFields->isNotEmpty()) {
+            return $line->lineFields
+                ->filter(fn ($lineField): bool => $lineField->captureField !== null)
+                ->map(fn ($lineField): array => [
+                    'label' => filled($lineField->label) ? $lineField->label : $lineField->captureField->label,
+                    'key' => $lineField->captureField->key,
+                    'is_system' => $lineField->captureField->is_system,
+                    'data_type' => $lineField->captureField->data_type,
+                ])
+                ->values()
+                ->all();
+        }
+
+        return CaptureField::query()
+            ->where('is_system', true)
+            ->where(function ($query) use ($line): void {
+                $query->where('capture_type', $line->capture_type)
+                    ->orWhere(fn ($observations) => $observations->whereNull('capture_type')->where('key', 'observations'));
+            })
+            ->orderBy('id')
+            ->get()
+            ->map(fn (CaptureField $captureField): array => [
+                'label' => $captureField->label,
+                'key' => $captureField->key,
+                'is_system' => $captureField->is_system,
+                'data_type' => $captureField->data_type,
+            ])
+            ->all();
+    }
+
+    /**
+     * Sección 1: una fila por toma de la relación del capture_type de la línea, más la fila TOTAL.
+     *
+     * @param  array<int, array{label: string, key: string, is_system: bool, data_type: CaptureFieldDataType}>  $columns
+     */
+    private function writeProductionSection(Worksheet $sheet, int $row, array $columns): int
+    {
+        $lastColumn = max(self::FIRST_COLUMN, self::FIRST_COLUMN + count($columns) - 1);
+        $captureType = $this->task->performance?->line?->capture_type;
+        $records = $captureType ? $this->task->getRelation($captureType->recordsRelation()) : collect();
+
+        $this->writeSectionTitle($sheet, $row, $lastColumn, '1. PRODUCCIÓN LÍNEA');
+        $headerRow = $row + 2;
+        $this->writeTableHeader($sheet, $headerRow, array_column($columns, 'label'));
+
+        $currentRow = $headerRow + 1;
+        foreach ($records as $record) {
+            foreach ($columns as $index => $column) {
+                $value = $column['is_system']
+                    ? $record->getAttribute($column['key'])
+                    : ($record->extra_values[$column['key']] ?? null);
+
+                $this->writeTypedValue($sheet, $this->cell(self::FIRST_COLUMN + $index, $currentRow), $value, $column['data_type']);
+            }
+            $currentRow++;
+        }
+
+        $totalRow = $currentRow;
+        foreach ($columns as $index => $column) {
+            $isNumeric = in_array($column['data_type'], [CaptureFieldDataType::Integer, CaptureFieldDataType::Number], true);
+
+            if (! $isNumeric || in_array($column['key'], self::NON_SUMMABLE_KEYS, true)) {
+                continue;
+            }
+
+            $columnIndex = self::FIRST_COLUMN + $index;
+            $format = $column['data_type'] === CaptureFieldDataType::Integer ? self::INTEGER_FORMAT : self::DECIMAL_FORMAT;
+            $this->writeSumFormula($sheet, $columnIndex, $headerRow, $totalRow, $format);
+        }
+        $this->writeTotalLabel($sheet, $totalRow);
+
+        $this->styleTable($sheet, $headerRow, $totalRow, $lastColumn);
+
+        return $totalRow + 2;
+    }
+
+    /**
+     * Escribe el valor de una toma con el formato de su data_type; si no coincide con el tipo, queda como texto.
+     */
+    private function writeTypedValue(Worksheet $sheet, string $coordinate, mixed $value, CaptureFieldDataType $dataType): void
+    {
+        if ($value === null || $value === '') {
+            return;
+        }
+
+        match ($dataType) {
+            CaptureFieldDataType::Integer => $this->writeValue($sheet, $coordinate, $this->toNumber($value), self::INTEGER_FORMAT),
+            CaptureFieldDataType::Number => $this->writeValue($sheet, $coordinate, $this->toNumber($value), self::DECIMAL_FORMAT),
+            CaptureFieldDataType::Date => $this->writeValue($sheet, $coordinate, $this->toExcelDate($value), self::DATE_FORMAT),
+            CaptureFieldDataType::Time => $this->writeValue($sheet, $coordinate, $this->toExcelTime($value), self::TIME_FORMAT),
+            CaptureFieldDataType::Boolean => $this->writeValue($sheet, $coordinate, $this->toBooleanLabel($value)),
+            default => $this->writeValue($sheet, $coordinate, is_scalar($value) ? (string) $value : json_encode($value, JSON_UNESCAPED_UNICODE)),
+        };
+    }
+
+    private function writeSectionTitle(Worksheet $sheet, int $row, int $lastColumn, string $title): void
+    {
+        $range = $this->range(self::FIRST_COLUMN, $row, $lastColumn, $row);
+
+        if ($lastColumn > self::FIRST_COLUMN) {
+            $sheet->mergeCells($range);
+        }
+
+        $sheet->setCellValue($this->cell(self::FIRST_COLUMN, $row), $title);
+        $sheet->getStyle($range)->applyFromArray([
+            'font' => ['bold' => true],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => self::SECTION_FILL_COLOR]],
+        ]);
+    }
+
+    /**
+     * @param  array<int, string>  $headings
+     */
+    private function writeTableHeader(Worksheet $sheet, int $row, array $headings): void
+    {
+        foreach ($headings as $index => $heading) {
+            $sheet->setCellValueExplicit($this->cell(self::FIRST_COLUMN + $index, $row), $heading, DataType::TYPE_STRING);
+        }
+
+        $lastColumn = max(self::FIRST_COLUMN, self::FIRST_COLUMN + count($headings) - 1);
+        $sheet->getStyle($this->range(self::FIRST_COLUMN, $row, $lastColumn, $row))->applyFromArray([
+            'font' => ['bold' => true],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => self::TABLE_HEADER_FILL_COLOR]],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+                'wrapText' => true,
+            ],
+        ]);
+    }
+
+    /**
+     * `=SUM` sobre las filas de datos; sin datos suma solo la fila de encabezados (texto), que da 0 sin referencia circular.
+     */
+    private function writeSumFormula(Worksheet $sheet, int $column, int $headerRow, int $totalRow, string $format): void
+    {
+        $hasData = $totalRow > $headerRow + 1;
+        $fromRow = $hasData ? $headerRow + 1 : $headerRow;
+        $toRow = $hasData ? $totalRow - 1 : $headerRow;
+        $columnLetter = Coordinate::stringFromColumnIndex($column);
+        $coordinate = $this->cell($column, $totalRow);
+
+        $sheet->setCellValue($coordinate, "=SUM({$columnLetter}{$fromRow}:{$columnLetter}{$toRow})");
+        $sheet->getStyle($coordinate)->getNumberFormat()->setFormatCode($format);
+    }
+
+    private function writeTotalLabel(Worksheet $sheet, int $row): void
+    {
+        $sheet->setCellValueExplicit($this->cell(self::FIRST_COLUMN, $row), 'TOTAL', DataType::TYPE_STRING);
+    }
+
+    /**
+     * Bordes en toda la tabla y negrita en la fila TOTAL (si la hay).
+     */
+    private function styleTable(Worksheet $sheet, int $headerRow, int $lastRow, int $lastColumn, bool $hasTotalRow = true): void
+    {
+        $sheet->getStyle($this->range(self::FIRST_COLUMN, $headerRow, $lastColumn, $lastRow))
+            ->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+
+        if ($hasTotalRow) {
+            $sheet->getStyle($this->range(self::FIRST_COLUMN, $lastRow, $lastColumn, $lastRow))->getFont()->setBold(true);
         }
     }
 
@@ -219,6 +412,44 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
         }
 
         return (string) $value;
+    }
+
+    private function toExcelDate(mixed $value): float|string|null
+    {
+        $date = $this->toCarbon($value);
+
+        if ($date === null) {
+            return (string) $value;
+        }
+
+        return Date::dateTimeToExcel($date->copy()->startOfDay());
+    }
+
+    /**
+     * Hora `HH:MM[:SS]` como fracción del día de Excel; cualquier otro valor queda como texto.
+     */
+    private function toExcelTime(mixed $value): float|string
+    {
+        if ($value instanceof \DateTimeInterface) {
+            $value = $value->format('H:i:s');
+        }
+
+        if (! is_string($value) || ! preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?/', trim($value), $matches)) {
+            return (string) $value;
+        }
+
+        return ((int) $matches[1] * 3600 + (int) $matches[2] * 60 + (int) ($matches[3] ?? 0)) / 86400;
+    }
+
+    private function toBooleanLabel(mixed $value): string
+    {
+        $boolean = is_bool($value) ? $value : filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+        if ($boolean === null) {
+            return (string) $value;
+        }
+
+        return $boolean ? 'SÍ' : 'NO';
     }
 
     private function toExcelDateTime(mixed $value): float|string|null
