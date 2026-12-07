@@ -16,4 +16,8 @@ interface WeeklyPlansServiceInterface
 
     public function getWeeklyPlanTasksByPlanId(string $id);
 
+    /**
+     * @return array{plan: \App\Models\WeeklyPlan, tasks: \Illuminate\Support\Collection<int, \App\Models\WeeklyPlanTask>}
+     */
+    public function getWeeklyPlanTasksForExport(string $id): array;
 }
