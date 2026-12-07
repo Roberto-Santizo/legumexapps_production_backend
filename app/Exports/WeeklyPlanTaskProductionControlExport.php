@@ -98,6 +98,7 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
 
         $row = self::HEADER_LAST_ROW + 2;
         $row = $this->writeProductionSection($sheet, $row, $productionColumns);
+        $row = $this->writeTimeoutsSection($sheet, $row);
 
         $this->setColumnWidths($sheet, $lastColumn);
     }
@@ -249,6 +250,38 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
             $format = $column['data_type'] === CaptureFieldDataType::Integer ? self::INTEGER_FORMAT : self::DECIMAL_FORMAT;
             $this->writeSumFormula($sheet, $columnIndex, $headerRow, $totalRow, $format);
         }
+        $this->writeTotalLabel($sheet, $totalRow);
+
+        $this->styleTable($sheet, $headerRow, $totalRow, $lastColumn);
+
+        return $totalRow + 2;
+    }
+
+    /**
+     * Sección 2: una fila por tiempo muerto de la tarea (ya ordenados por inicio), más la fila TOTAL de horas.
+     */
+    private function writeTimeoutsSection(Worksheet $sheet, int $row): int
+    {
+        $headings = ['DESCRIPCIÓN', 'HORA INICIO', 'HORA FIN', 'TIEMPO HORAS', 'OBSERVACIONES'];
+        $lastColumn = self::FIRST_COLUMN + count($headings) - 1;
+        $hoursColumn = self::FIRST_COLUMN + 3;
+
+        $this->writeSectionTitle($sheet, $row, $lastColumn, '2. TIEMPOS INEFICIENTES');
+        $headerRow = $row + 2;
+        $this->writeTableHeader($sheet, $headerRow, $headings);
+
+        $currentRow = $headerRow + 1;
+        foreach ($this->task->timeouts as $timeout) {
+            $this->writeValue($sheet, $this->cell(self::FIRST_COLUMN, $currentRow), $timeout->timeout?->name);
+            $this->writeValue($sheet, $this->cell(self::FIRST_COLUMN + 1, $currentRow), $this->toExcelDateTime($timeout->start_date), self::DATETIME_FORMAT);
+            $this->writeValue($sheet, $this->cell(self::FIRST_COLUMN + 2, $currentRow), $this->toExcelDateTime($timeout->end_date), self::DATETIME_FORMAT);
+            $this->writeValue($sheet, $this->cell($hoursColumn, $currentRow), $this->toNumber($timeout->duration_hours), self::DECIMAL_FORMAT);
+            $this->writeValue($sheet, $this->cell(self::FIRST_COLUMN + 4, $currentRow), $timeout->observation);
+            $currentRow++;
+        }
+
+        $totalRow = $currentRow;
+        $this->writeSumFormula($sheet, $hoursColumn, $headerRow, $totalRow, self::DECIMAL_FORMAT);
         $this->writeTotalLabel($sheet, $totalRow);
 
         $this->styleTable($sheet, $headerRow, $totalRow, $lastColumn);
