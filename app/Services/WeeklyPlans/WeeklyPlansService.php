@@ -106,6 +106,8 @@ class WeeklyPlansService implements WeeklyPlansServiceInterface
     public function validateWeeklyPlanData(int $week, int $year, string $id)
     {
         $weeklyPlan = WeeklyPlan::where('week', $week)->where('year', $year)->first();
-        if ($weeklyPlan && $id != $weeklyPlan->id) throw new BadRequestException("El plan {$week} - {$year} ya cuenta con un plan confirmado");
+        if ($weeklyPlan && $id != $weeklyPlan->id) {
+            throw new BadRequestException("El plan {$week} - {$year} ya cuenta con un plan confirmado");
+        }
     }
 }

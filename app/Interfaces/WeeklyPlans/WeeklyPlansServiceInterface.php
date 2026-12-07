@@ -2,7 +2,10 @@
 
 namespace App\Interfaces\WeeklyPlans;
 
+use App\Models\WeeklyPlan;
+use App\Models\WeeklyPlanTask;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 interface WeeklyPlansServiceInterface
 {
@@ -17,7 +20,7 @@ interface WeeklyPlansServiceInterface
     public function getWeeklyPlanTasksByPlanId(string $id);
 
     /**
-     * @return array{plan: \App\Models\WeeklyPlan, tasks: \Illuminate\Support\Collection<int, \App\Models\WeeklyPlanTask>}
+     * @return array{plan: WeeklyPlan, tasks: Collection<int, WeeklyPlanTask>}
      */
     public function getWeeklyPlanTasksForExport(string $id): array;
 }
