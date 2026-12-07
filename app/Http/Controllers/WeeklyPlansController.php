@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\WeeklyPlanTasksExport;
 use App\Helpers\ResponseHandler;
 use App\Http\Requests\WeeklyPlan\UpdateWeeklyPlanRequest;
 use App\Http\Resources\WeeklyPlans\PaginatedWeeklyPlansResource;
@@ -10,6 +11,7 @@ use App\Http\Resources\WeeklyPlans\WeeklyPlanSummaryTodayResource;
 use App\Http\Resources\WeeklyPlans\WeeklyPlanTasksForCalendarResource;
 use App\Interfaces\WeeklyPlans\WeeklyPlansServiceInterface;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
 
 class WeeklyPlansController extends Controller
 {
@@ -77,6 +79,21 @@ class WeeklyPlansController extends Controller
             $data = $service->getWeeklyPlanSummaryToday($id, $date);
 
             return ResponseHandler::success(new WeeklyPlanSummaryTodayResource($data), 'Resumen Obtenido Correctamente', 200);
+        } catch (\Throwable $th) {
+            return ResponseHandler::error($th);
+        }
+    }
+
+    public function exportTasks(string $id, WeeklyPlansServiceInterface $service)
+    {
+        try {
+            $data = $service->getWeeklyPlanTasksForExport($id);
+            $plan = $data['plan'];
+
+            return Excel::download(
+                new WeeklyPlanTasksExport($data['tasks']),
+                "Planificación Semanal {$plan->week}-{$plan->year}.xlsx"
+            );
         } catch (\Throwable $th) {
             return ResponseHandler::error($th);
         }
