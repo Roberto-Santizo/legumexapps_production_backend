@@ -2407,6 +2407,33 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/ServerError' }
 
+  /weekly-plans/{id}/exportTasks:
+    get:
+      tags: [WeeklyPlans]
+      summary: Exportar a Excel las tareas del plan semanal
+      description: |
+        Descarga un `.xlsx` con una fila por cada tarea del plan (cualquier estado, incluidas las que no tienen fecha de operación).
+        Columnas: FECHA DE OPERACIÓN, LÍNEA, CÓDIGO DE LÍNEA, SKU, DESCRIPCIÓN, CLIENTE, CAJAS PLANIFICADAS, CAJAS PRODUCIDAS,
+        TARIMAS PLANIFICADAS, TARIMAS PRODUCIDAS, HORAS, LIBRAS PLANIFICADAS, LIBRAS REGISTRADAS, LIBRAS PESADAS, DESTINO, ESTADO, CREADO POR.
+        Orden: fecha (sin fecha al final), nombre de línea, id. Un plan sin tareas devuelve solo los encabezados.
+        Requiere permiso `weekly-plans.view`. El cliente debe pedir la respuesta como `blob`; los errores llegan como JSON.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Archivo Excel con las tareas del plan
+          headers:
+            Content-Disposition:
+              description: 'attachment; filename="Planificación Semanal {week}-{year}.xlsx"'
+              schema: { type: string }
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
   /weekly-plans/{id}:
     get:
       tags: [WeeklyPlans]

@@ -13,4 +13,5 @@ Route::middleware('jwt.auth')->group(function () {
 Route::middleware('jwt.auth')->group(function () {
     Route::get('/weekly-plans/tasksForCalendar/{id}', [WeeklyPlansController::class, 'getTasksForCalendar'])->middleware('permission:weekly-plans.view');
     Route::get('/weekly-plans/summaryToday/{id}', [WeeklyPlansController::class, 'getWeeklyPlanSummaryToday'])->middleware('permission:weekly-plans.view');
+    Route::get('/weekly-plans/{id}/exportTasks', [WeeklyPlansController::class, 'exportTasks'])->middleware('permission:weekly-plans.view');
 });

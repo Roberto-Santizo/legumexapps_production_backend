@@ -283,7 +283,9 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 
     public function endWeeklyPlanLotTask(mixed $task)
     {
+        if ($task->lotRecords->count() == 0) throw new BadRequestError("La tarea no cuenta con tomas de rendimientos asociados");
         $sku = $task->performance->sku;
+
 
         $task->weighed_pounds = $task['lot_records_sum_intake_lbs'];
         $task->produced_boxes = $task['lot_records_sum_trimmed_lbs'] / $sku->presentation;
@@ -294,6 +296,8 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 
     public function endWeeklyPlanPalletTask(mixed $task, array $data)
     {
+        if ($task->performanceRecords->count() == 0) throw new BadRequestError("La tarea no cuenta con tomas de rendimientos asociados");
+
         $task->weighed_pounds = $task['performance_records_sum_scale_weight'];
         $task->produced_boxes = $task['performance_records_sum_boxes'];
         $task->produced_pallets =  $task->produced_boxes / $task->performance->sku->boxes_per_pallet;
@@ -304,6 +308,9 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 
     public function endWeeklyPlanProductTask(mixed $task)
     {
+        if ($task->productRecords->count() == 0) throw new BadRequestError("La tarea no cuenta con tomas de rendimientos asociados");
+
+
         $task->weighed_pounds = 0;
         $task->produced_boxes = 0;
         $task->produced_pallets  = 0;

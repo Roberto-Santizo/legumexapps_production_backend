@@ -78,9 +78,36 @@ class WeeklyPlansService implements WeeklyPlansServiceInterface
         return $plan->tasks()->whereNotNull('operation_date')->get();
     }
 
+    #[Override]
+    public function getWeeklyPlanTasksForExport(string $id): array
+    {
+        $plan = $this->getWeeklyPlanById($id);
+
+        $tasks = $plan->tasks()
+            ->with(['performance.sku.client', 'performance.line', 'createdBy'])
+            ->withSum('performanceRecords as performance_records_sum_net_weight', 'net_weight')
+            ->withSum('lotRecords', 'trimmed_lbs')
+            ->withSum('productRecords', 'trimmed_lbs')
+            ->get()
+            ->sortBy([
+                fn ($a, $b) => ($a->operation_date === null) <=> ($b->operation_date === null),
+                fn ($a, $b) => $a->operation_date?->getTimestamp() <=> $b->operation_date?->getTimestamp(),
+                fn ($a, $b) => strcmp((string) $a->performance?->line?->name, (string) $b->performance?->line?->name),
+                fn ($a, $b) => $a->id <=> $b->id,
+            ])
+            ->values();
+
+        return [
+            'plan' => $plan,
+            'tasks' => $tasks,
+        ];
+    }
+
     public function validateWeeklyPlanData(int $week, int $year, string $id)
     {
         $weeklyPlan = WeeklyPlan::where('week', $week)->where('year', $year)->first();
-        if ($weeklyPlan && $id != $weeklyPlan->id) throw new BadRequestException("El plan {$week} - {$year} ya cuenta con un plan confirmado");
+        if ($weeklyPlan && $id != $weeklyPlan->id) {
+            throw new BadRequestException("El plan {$week} - {$year} ya cuenta con un plan confirmado");
+        }
     }
 }
