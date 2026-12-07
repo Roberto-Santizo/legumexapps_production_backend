@@ -30,4 +30,6 @@ interface WeeklyPlanTasksServiceInterface
     public function endWeeklyPlanTask(string $id, array $data);
 
     public function getCaptureLineFields(WeeklyPlanTask $task, CaptureType $captureType): Collection;
+
+    public function getWeeklyPlanTaskForProductionControl(string $id): WeeklyPlanTask;
 }
