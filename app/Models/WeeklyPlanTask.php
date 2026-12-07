@@ -44,6 +44,11 @@ class WeeklyPlanTask extends Model
         return $this->belongsTo(WeeklyPlan::class);
     }
 
+    public function createdBy()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
     public function logs()
     {
         return $this->hasMany(WeeklyPlanTaskLog::class);
