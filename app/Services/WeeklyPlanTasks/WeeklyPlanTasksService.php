@@ -350,6 +350,34 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
     }
 
     /**
+     * Load a task with everything the production control export needs: line fields, SKU, client, packing recipe,
+     * timeouts and the records of the line capture family, so the export runs without N+1 queries.
+     */
+    #[Override]
+    public function getWeeklyPlanTaskForProductionControl(string $id): WeeklyPlanTask
+    {
+        $task = $this->getWeeklyPlanTaskById($id);
+
+        $task->load([
+            'performance.line.lineFields' => fn ($query) => $query->orderBy('order')->orderBy('id'),
+            'performance.line.lineFields.captureField',
+            'performance.sku.client',
+            'performance.sku.packingMaterialItems' => fn ($query) => $query->orderBy('id'),
+            'performance.sku.packingMaterialItems.item',
+            'timeouts' => fn ($query) => $query->orderBy('start_date')->orderBy('id'),
+            'timeouts.timeout',
+        ]);
+
+        $captureType = $task->performance?->line?->capture_type;
+
+        if ($captureType !== null) {
+            $task->load([$captureType->recordsRelation() => fn ($query) => $query->orderBy('id')]);
+        }
+
+        return $task;
+    }
+
+    /**
      * Move a task between statuses applying the given attributes, revalidating the status under a row lock.
      *
      * @param  callable(WeeklyPlanTask): array<string, mixed>  $attributes

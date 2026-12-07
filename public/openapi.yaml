@@ -2675,6 +2675,42 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/ServerError' }
 
+  /weekly-plan-tasks/{id}/exportTemplate:
+    get:
+      tags: [WeeklyPlanTasks]
+      summary: Exportar a Excel el control de producción de la tarea
+      description: |
+        Descarga un `.xlsx` "Control de Unidades de Producción" de la tarea (cualquier estado), con una sola hoja
+        nombrada con el código de la línea. Secciones:
+        - **Encabezado:** fecha, línea, código de producto, cliente, producto, presentación, hora inicio/fin, turno;
+          tipo de proceso, auditor y horas por área como campos vacíos para llenar a mano.
+        - **1. Producción Línea:** una fila por toma según `Line.capture_type` (`pallet` → tomas de tarimas,
+          `lot` → tomas de lotes, `product` → tomas de producto). Columnas = `LineField` de la línea en su orden
+          (o los campos de sistema del tipo más observaciones si la línea no tiene). Fila TOTAL con `=SUM` en las
+          columnas numéricas, excepto `pallet_number` y porcentajes.
+        - **2. Tiempos Ineficientes:** una fila por tiempo muerto ordenada por inicio; fila TOTAL de horas.
+        - **3. Material de Empaque:** una fila por item de la receta del SKU. CONSUMO = cajas × presentación /
+          lbs_per_item (2 decimales; `produced_boxes` si la tarea está finalizada; vacío si lbs_per_item es nulo o 0).
+          DAÑO EN LÍNEA, DAÑO DE FÁBRICA y TIPO vacíos; % DESPERDICIO es fórmula.
+        Requiere permiso `weekly-plan-tasks.production-control`. El cliente debe pedir la respuesta como `blob`;
+        los errores llegan como JSON.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Archivo Excel con el control de producción de la tarea
+          headers:
+            Content-Disposition:
+              description: 'attachment; filename="Control de Producción {line.name} {dd-mm-yyyy}.xlsx" (`SIN PROGRAMACIÓN` si la tarea no tiene fecha de operación)'
+              schema: { type: string }
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
   /weekly-plan-tasks/{id}/start:
     post:
       tags: [WeeklyPlanTasks]
