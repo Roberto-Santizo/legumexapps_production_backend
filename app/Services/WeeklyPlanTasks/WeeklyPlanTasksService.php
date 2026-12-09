@@ -2,7 +2,9 @@
 
 namespace App\Services\WeeklyPlanTasks;
 
+use App\Calculators\PackingMaterialReturnCalculator;
 use App\Enums\CaptureType;
+use App\Enums\PackingMaterialTransactionType;
 use App\Errors\BadRequestError;
 use App\Errors\NotFoundError;
 use App\Helpers\MailHandler;
@@ -10,6 +12,7 @@ use App\Interfaces\WeeklyPlanTasks\WeeklyPlanTasksServiceInterface;
 use App\Mail\WeeklyPlanTasksOperationDateAssigned;
 use App\Models\LineField;
 use App\Models\LineSku;
+use App\Models\PackingMaterialTransactionItem;
 use App\Models\WeeklyPlanTask;
 use App\Observers\WeeklyPlanTaskObserver;
 use Illuminate\Http\Request;
@@ -19,6 +22,8 @@ use Override;
 
 class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 {
+    public function __construct(private PackingMaterialReturnCalculator $packingMaterialReturnCalculator) {}
+
     #[Override]
     public function createWeeklyPlanTask(array $data, mixed $user)
     {
@@ -237,6 +242,47 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
         }
 
         return $task;
+    }
+
+    /**
+     * Get the packing material to return for a finished task: one row per delivered item with the suggested quantity.
+     * The task must be finished, belong to a line that is not product, have deliveries and no return yet.
+     *
+     * @return array{missing_boxes: float, rows: array<int, array{item: PackingMaterialTransactionItem, delivered_quantity: float, quantity: float}>}
+     */
+    #[Override]
+    public function getPackingMaterialReturnItemsByTaskId(string $id): array
+    {
+        $task = $this->getWeeklyPlanTaskById($id);
+        $task->load([
+            'performance.sku.packingMaterialItems.item',
+            'performance.line',
+            'packingMaterialTransactions.items.packingMaterial',
+        ]);
+
+        if (! $task->performance?->sku) {
+            throw new NotFoundError('La tarea del plan semanal no tiene un SKU asociado');
+        }
+
+        if ((int) $task->status !== WeeklyPlanTask::STATUS_FINISHED) {
+            throw new BadRequestError('Solo se pueden consultar devoluciones de una tarea finalizada');
+        }
+
+        if ($task->performance->line?->capture_type === CaptureType::Product) {
+            throw new BadRequestError('La línea de la tarea no admite devoluciones de material de empaque');
+        }
+
+        $transactions = $task->packingMaterialTransactions;
+
+        if ($transactions->contains(fn ($transaction): bool => $transaction->type === PackingMaterialTransactionType::Return)) {
+            throw new BadRequestError('La tarea ya tiene una devolución de material de empaque registrada');
+        }
+
+        if (! $transactions->contains(fn ($transaction): bool => $transaction->type === PackingMaterialTransactionType::Delivery)) {
+            throw new BadRequestError('La tarea no tiene entregas de material de empaque registradas');
+        }
+
+        return $this->packingMaterialReturnCalculator->calculate($task);
     }
 
     /**

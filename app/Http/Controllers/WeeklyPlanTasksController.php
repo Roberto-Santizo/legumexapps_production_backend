@@ -11,6 +11,7 @@ use App\Http\Requests\WeeklyPlanTasks\SplitWeeklyPlanTaskRequest;
 use App\Http\Requests\WeeklyPlanTasks\UpdateWeeklyPlanTaskRequest;
 use App\Http\Resources\WeeklyPlanTasks\PaginatedWeeklyPlanTasksResource;
 use App\Http\Resources\WeeklyPlanTasks\WeeklyPlanTaskPackingMaterialItemResource;
+use App\Http\Resources\WeeklyPlanTasks\WeeklyPlanTaskPackingMaterialReturnItemResource;
 use App\Http\Resources\WeeklyPlanTasks\WeeklyPlanTaskResource;
 use App\Interfaces\WeeklyPlanTasks\WeeklyPlanTasksServiceInterface;
 use Illuminate\Http\Request;
@@ -132,6 +133,20 @@ class WeeklyPlanTasksController extends Controller
             $task = $service->getPackingMaterialItemsByTaskId($id);
 
             return ResponseHandler::success(new WeeklyPlanTaskPackingMaterialItemResource($task), 'Materiales de Empaque Obtenidos Correctamente', 200);
+        } catch (\Throwable $th) {
+            return ResponseHandler::error($th);
+        }
+    }
+
+    /**
+     * Get the delivered packing material items of a finished task with the suggested quantity to return.
+     */
+    public function packingMaterialReturnItems(string $id, WeeklyPlanTasksServiceInterface $service)
+    {
+        try {
+            $result = $service->getPackingMaterialReturnItemsByTaskId($id);
+
+            return ResponseHandler::success(WeeklyPlanTaskPackingMaterialReturnItemResource::collection($result['rows']), 'Materiales a devolver obtenidos correctamente', 200);
         } catch (\Throwable $th) {
             return ResponseHandler::error($th);
         }

@@ -25,6 +25,8 @@ interface WeeklyPlanTasksServiceInterface
 
     public function getPackingMaterialItemsByTaskId(string $id);
 
+    public function getPackingMaterialReturnItemsByTaskId(string $id): array;
+
     public function startWeeklyPlanTask(string $id);
 
     public function endWeeklyPlanTask(string $id, array $data);
