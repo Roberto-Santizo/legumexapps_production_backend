@@ -1804,7 +1804,7 @@ paths:
         - $ref: '#/components/parameters/Page'
         - { name: reference, in: query, schema: { type: string }, description: Filtro parcial por referencia }
         - { name: responsable, in: query, schema: { type: string }, description: Filtro parcial por responsable }
-        - { name: type, in: query, schema: { type: integer }, description: Tipo de transacción }
+        - { name: type, in: query, schema: { type: integer, enum: [1, 2] }, description: 'Tipo de transacción: `1` entrega, `2` devolución' }
       responses:
         '200':
           description: Transacciones de Material de Empaque Obtenidas Correctamente
@@ -1825,7 +1825,12 @@ paths:
     post:
       tags: [PackingMaterialTransactions]
       summary: Crear transacción de material de empaque con sus items
-      description: Las firmas (PNG, máx. 1 MB) se suben a S3. `items` se envía como arreglo en el form-data (`items[0][quantity]`, ...).
+      description: |
+        Registra una **entrega** (`type = 1`). Las firmas (PNG, máx. 1 MB) se suben a S3. `items` se envía como
+        arreglo en el form-data (`items[0][quantity]`, ...). Con `weekly_plan_task_id` la tarea pasa a status `2`.
+
+        `type` distinto de `1` responde `422` `El tipo de transacción debe ser entrega. Las devoluciones se registran
+        desde la tarea.`; las devoluciones se crean con `POST /weekly-plan-tasks/{id}/packingMaterialReturn`.
       requestBody:
         required: true
         content:
@@ -1839,7 +1844,7 @@ paths:
                 observations: { type: [string, 'null'] }
                 responsable_signature: { type: string, format: binary, description: 'PNG, máx. 1024 KB' }
                 user_signature: { type: string, format: binary, description: 'PNG, máx. 1024 KB' }
-                type: { type: integer }
+                type: { type: integer, enum: [1], description: Solo `1` (entrega) }
                 weekly_plan_task_id: { type: [integer, 'null'] }
                 items:
                   type: array
@@ -2675,6 +2680,91 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/ServerError' }
 
+  /weekly-plan-tasks/{id}/packingMaterialReturnItems:
+    get:
+      tags: [WeeklyPlanTasks]
+      summary: Material de empaque a devolver por la tarea
+      description: |
+        Precarga para registrar la devolución de material de empaque de una tarea finalizada con menos cajas de las
+        planificadas. Devuelve una fila por item entregado (transacciones `type = 1` de la tarea), ordenadas por id.
+
+        `quantity` es la sugerencia a devolver: por material, `(boxes − produced_boxes) × presentation / lbs_per_item`
+        (2 decimales; `0` si `lbs_per_item` es nulo o 0), asignada del último item entregado al primero sin superar
+        `delivered_quantity`. Materiales entregados fuera de la receta y tareas con `produced_boxes ≥ boxes` → `0`.
+
+        Errores `400`: `Solo se pueden consultar devoluciones de una tarea finalizada`,
+        `La línea de la tarea no admite devoluciones de material de empaque` (línea `product`),
+        `La tarea ya tiene una devolución de material de empaque registrada`,
+        `La tarea no tiene entregas de material de empaque registradas`.
+        Requiere permiso `weekly-plan-tasks.view`.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Materiales a devolver obtenidos correctamente
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/TaskPackingMaterialReturnItem' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
+  /weekly-plan-tasks/{id}/packingMaterialReturn:
+    post:
+      tags: [WeeklyPlanTasks, PackingMaterialTransactions]
+      summary: Registrar la devolución de material de empaque de la tarea
+      description: |
+        Crea una transacción de material de empaque `type = 2` (devolución) con `weekly_plan_task_id = {id}` y sus
+        items. Una sola devolución por tarea; no cambia el status de la tarea. Las firmas (PNG, máx. 1 MB) se suben a
+        S3 y se borran si la operación falla. `items` se envía como arreglo en el form-data (`items[0][quantity]`, ...).
+
+        Mismos `400` que `GET /weekly-plan-tasks/{id}/packingMaterialReturnItems`. Además, cada par
+        `packing_material_id` + `lote` debe haber sido entregado para la tarea y la suma devuelta por par no puede
+        superar lo entregado (no se limita a la sugerencia). Los errores por item se juntan en un único `400`,
+        uno por línea: `Item {n}: el material {code} con lote {lote} no fue entregado para esta tarea`,
+        `Item {n}: la cantidad a devolver ({x}) supera lo entregado ({y}) para el material {code} lote {lote}`.
+        Requiere permiso `packing-material-transactions.manage`.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [reference, responsable, responsable_signature, user_signature, items]
+              properties:
+                reference: { type: string }
+                responsable: { type: string }
+                observations: { type: [string, 'null'] }
+                responsable_signature: { type: string, format: binary, description: 'PNG, máx. 1024 KB' }
+                user_signature: { type: string, format: binary, description: 'PNG, máx. 1024 KB' }
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [quantity, lote, packing_material_id]
+                    properties:
+                      quantity: { type: number, exclusiveMinimum: 0 }
+                      lote: { type: string }
+                      destination: { type: [string, 'null'] }
+                      packing_material_id: { type: integer }
+      responses:
+        '201': { $ref: '#/components/responses/NullData' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
   /weekly-plan-tasks/{id}/exportTemplate:
     get:
       tags: [WeeklyPlanTasks]
@@ -2752,6 +2842,10 @@ paths:
 
         Si la tarea tiene un tiempo muerto abierto responde `400`
         `No se puede finalizar la tarea con un tiempo muerto abierto` y la tarea sigue en status `4`.
+
+        Si la línea no es `product`, `produced_boxes < boxes`, la tarea tiene entregas de material de empaque y hay
+        material a devolver, se envía el correo "Devolución de material de empaque pendiente" a
+        `MAIL_PACKING_MATERIAL_RETURN_RECIPIENTS`. Un fallo del correo no afecta la respuesta.
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -4539,7 +4633,7 @@ components:
         observations: { type: string }
         responsable_signature: { type: string, format: uri, description: URL pública en S3 }
         user_signature: { type: string, format: uri, description: URL pública en S3 }
-        type: { type: integer }
+        type: { type: integer, enum: [1, 2], description: '`1` entrega, `2` devolución' }
         user_id: { type: integer }
         user_name: { type: string }
         weekly_plan_task_id: { type: [integer, 'null'] }
@@ -4679,6 +4773,17 @@ components:
         packing_material_name: { type: [string, 'null'] }
         packing_material_code: { type: [string, 'null'] }
         lbs_per_item: { type: number }
+    TaskPackingMaterialReturnItem:
+      type: object
+      properties:
+        pm_transaction_item_id: { type: integer, description: Id del item entregado }
+        lote: { type: string }
+        destination: { type: [string, 'null'] }
+        packing_material_id: { type: integer }
+        packing_material_name: { type: [string, 'null'] }
+        packing_material_code: { type: [string, 'null'] }
+        delivered_quantity: { type: number }
+        quantity: { type: number, description: Sugerencia a devolver (2 decimales; puede ser 0) }
     WeeklyPlanTaskEmployee:
       type: object
       properties:
