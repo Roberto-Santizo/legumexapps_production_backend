@@ -41,7 +41,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
             'operation_date' => $data['operation_date'],
             'weekly_plan_id' => $data['weekly_plan_id'],
             'line_sku_id' => $data['line_sku_id'],
-            'created_by' => $user->id
+            'created_by' => $user->id,
         ];
 
         $weeklyPlanTask = WeeklyPlanTask::create($payload);
@@ -79,7 +79,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 
         if ($request->query('skuCode')) {
             $query->whereHas('performance.sku', function ($sku) use ($request) {
-                $sku->where('code', 'LIKE', '%' . $request->query('skuCode') . '%');
+                $sku->where('code', 'LIKE', '%'.$request->query('skuCode').'%');
             });
         }
 
@@ -293,7 +293,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
     #[Override]
     public function startWeeklyPlanTask(string $id)
     {
-        return $this->transitionWeeklyPlanTask($id, 3, 4, fn() => [
+        return $this->transitionWeeklyPlanTask($id, 3, 4, fn () => [
             'start_date' => now(),
         ], 'Solo se puede iniciar una tarea lista para ejecución');
     }
@@ -310,7 +310,9 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
     public function endWeeklyPlanTask(string $id, array $data)
     {
         $task = $this->getWeeklyPlanTaskById($id);
-        if ($task->status == 5) throw new BadRequestError("La tarea ya fue cerrada", 400);
+        if ($task->status == 5) {
+            throw new BadRequestError('La tarea ya fue cerrada', 400);
+        }
 
         switch ($task->performance->line->capture_type->value) {
             case 'lot':
@@ -382,38 +384,45 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 
     public function endWeeklyPlanLotTask(mixed $task)
     {
-        if ($task->lotRecords->count() == 0) throw new BadRequestError("La tarea no cuenta con tomas de rendimientos asociados");
+        if ($task->lotRecords->count() == 0) {
+            throw new BadRequestError('La tarea no cuenta con tomas de rendimientos asociados');
+        }
         $sku = $task->performance->sku;
-
 
         $task->weighed_pounds = $task['lot_records_sum_intake_lbs'];
         $task->produced_boxes = $task['lot_records_sum_trimmed_lbs'] / $sku->presentation;
-        $task->produced_pallets =  $sku->boxes_per_pallet ? $task->produced_boxes / $sku->boxes_per_pallet : 0;
+        $task->produced_pallets = $sku->boxes_per_pallet ? $task->produced_boxes / $sku->boxes_per_pallet : 0;
         $this->closeWeeklyPlanTask($task, 5);
+
         return $task;
     }
 
     public function endWeeklyPlanPalletTask(mixed $task, array $data)
     {
-        if ($task->performanceRecords->count() == 0) throw new BadRequestError("La tarea no cuenta con tomas de rendimientos asociados");
+        if ($task->performanceRecords->count() == 0) {
+            throw new BadRequestError('La tarea no cuenta con tomas de rendimientos asociados');
+        }
 
         $task->weighed_pounds = $task['performance_records_sum_scale_weight'];
         $task->produced_boxes = $task['performance_records_sum_boxes'];
-        $task->produced_pallets =  $task->produced_boxes / $task->performance->sku->boxes_per_pallet;
+        $task->produced_pallets = $task->produced_boxes / $task->performance->sku->boxes_per_pallet;
         $task->waste_pounds = $data['waste_pounds'];
         $this->closeWeeklyPlanTask($task, 5);
+
         return $task;
     }
 
     public function endWeeklyPlanProductTask(mixed $task)
     {
-        if ($task->productRecords->count() == 0) throw new BadRequestError("La tarea no cuenta con tomas de rendimientos asociados");
-
+        if ($task->productRecords->count() == 0) {
+            throw new BadRequestError('La tarea no cuenta con tomas de rendimientos asociados');
+        }
 
         $task->weighed_pounds = 0;
         $task->produced_boxes = 0;
-        $task->produced_pallets  = 0;
+        $task->produced_pallets = 0;
         $this->closeWeeklyPlanTask($task, 5);
+
         return $task;
     }
 
@@ -423,7 +432,6 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
         $task->status = $status;
         $task->save();
     }
-
 
     /**
      * Records can only be captured on lines of the given family that already have their capture fields configured.
