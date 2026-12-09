@@ -1,6 +1,6 @@
 # SPEC 24 — Devoluciones de material de empaque por tareas incompletas
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 02, SPEC 05
 > **Fecha:** 2026-12-09
 > **Objetivo:** Cuando una `WeeklyPlanTask` finaliza con menos cajas de las planificadas, avisar por correo cuánto material de empaque se debe devolver y exponer endpoints para consultar lo entregado (lote y destino) y registrar la devolución como `PackingMaterialTransaction` de tipo 2.
@@ -234,22 +234,22 @@ Cada paso deja el sistema funcional y es commiteable por separado.
 
 ## Criterios de aceptación
 
-- [ ] `GET /packing-material-transactions` devuelve `type` como entero `1` o `2`.
-- [ ] `POST /packing-material-transactions` con `type=2` responde 422 con el mensaje en español; con `type=1` sigue creando la entrega y mueve la tarea a `status = 2`.
-- [ ] `GET /weekly-plan-tasks/{id}/packingMaterialReturnItems` de una tarea finalizada 250/200 con una entrega devuelve una fila por item entregado con `lote`, `destination`, `delivered_quantity` y `quantity = 50 × presentation / lbs_per_item` (2 decimales).
-- [ ] Con dos lotes del mismo material, `quantity` se asigna primero al item de `id` mayor y ningún item supera su `delivered_quantity`.
-- [ ] Una tarea finalizada con `produced_boxes ≥ boxes` responde 200 con todas las `quantity` en `0`.
-- [ ] `lbs_per_item` `null` o `0` deja `quantity = 0` sin error 500.
-- [ ] El GET responde 400 con el mensaje indicado para: tarea no finalizada, línea `product`, devolución ya registrada, sin entregas. Tarea inexistente → 404.
-- [ ] `POST /weekly-plan-tasks/{id}/packingMaterialReturn` válido responde 201 y crea una transacción `type = 2` con `weekly_plan_task_id = {id}` y sus items; el `status` de la tarea no cambia.
-- [ ] Un segundo POST para la misma tarea responde 400 `La tarea ya tiene una devolución de material de empaque registrada`.
-- [ ] Un item con lote o material no entregado, o con cantidad mayor a lo entregado para ese par, responde 400 con un mensaje por item que indica el número de item; no se crea nada ni quedan firmas en S3.
-- [ ] Un usuario sin `packing-material-transactions.manage` recibe 403 en el POST; sin `weekly-plan-tasks.view` recibe 403 en el GET; admin pasa en ambos.
-- [ ] Al finalizar una tarea `pallet` o `lot` con `produced_boxes < boxes` y al menos una entrega, llega un correo a `MAIL_PACKING_MATERIAL_RETURN_RECIPIENTS` con cajas planificadas/producidas/faltantes y la tabla por material.
-- [ ] No se envía correo si: la línea es `product`, `produced_boxes ≥ boxes`, no hay entregas, o la variable de destinatarios está vacía.
-- [ ] Si el envío del correo falla, `POST /weekly-plan-tasks/{id}/end` responde igual que antes y el error queda en el log.
-- [ ] `public/openapi.yaml` documenta ambos endpoints y la restricción de `type`.
-- [ ] `vendor/bin/pint --dirty --format agent` no reporta cambios pendientes.
+- [X] `GET /packing-material-transactions` devuelve `type` como entero `1` o `2`.
+- [X] `POST /packing-material-transactions` con `type=2` responde 422 con el mensaje en español; con `type=1` sigue creando la entrega y mueve la tarea a `status = 2`.
+- [X] `GET /weekly-plan-tasks/{id}/packingMaterialReturnItems` de una tarea finalizada 250/200 con una entrega devuelve una fila por item entregado con `lote`, `destination`, `delivered_quantity` y `quantity = 50 × presentation / lbs_per_item` (2 decimales).
+- [X] Con dos lotes del mismo material, `quantity` se asigna primero al item de `id` mayor y ningún item supera su `delivered_quantity`.
+- [X] Una tarea finalizada con `produced_boxes ≥ boxes` responde 200 con todas las `quantity` en `0`.
+- [X] `lbs_per_item` `null` o `0` deja `quantity = 0` sin error 500.
+- [X] El GET responde 400 con el mensaje indicado para: tarea no finalizada, línea `product`, devolución ya registrada, sin entregas. Tarea inexistente → 404.
+- [X] `POST /weekly-plan-tasks/{id}/packingMaterialReturn` válido responde 201 y crea una transacción `type = 2` con `weekly_plan_task_id = {id}` y sus items; el `status` de la tarea no cambia.
+- [X] Un segundo POST para la misma tarea responde 400 `La tarea ya tiene una devolución de material de empaque registrada`.
+- [X] Un item con lote o material no entregado, o con cantidad mayor a lo entregado para ese par, responde 400 con un mensaje por item que indica el número de item; no se crea nada ni quedan firmas en S3.
+- [X] Un usuario sin `packing-material-transactions.manage` recibe 403 en el POST; sin `weekly-plan-tasks.view` recibe 403 en el GET; admin pasa en ambos.
+- [X] Al finalizar una tarea `pallet` o `lot` con `produced_boxes < boxes` y al menos una entrega, llega un correo a `MAIL_PACKING_MATERIAL_RETURN_RECIPIENTS` con cajas planificadas/producidas/faltantes y la tabla por material.
+- [X] No se envía correo si: la línea es `product`, `produced_boxes ≥ boxes`, no hay entregas, o la variable de destinatarios está vacía.
+- [X] Si el envío del correo falla, `POST /weekly-plan-tasks/{id}/end` responde igual que antes y el error queda en el log.
+- [X] `public/openapi.yaml` documenta ambos endpoints y la restricción de `type`.
+- [X] `vendor/bin/pint --dirty --format agent` no reporta cambios pendientes.
 
 ---
 
