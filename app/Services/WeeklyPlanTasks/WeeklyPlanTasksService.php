@@ -9,6 +9,7 @@ use App\Errors\BadRequestError;
 use App\Errors\NotFoundError;
 use App\Helpers\MailHandler;
 use App\Interfaces\WeeklyPlanTasks\WeeklyPlanTasksServiceInterface;
+use App\Mail\PackingMaterialReturnRequired;
 use App\Mail\WeeklyPlanTasksOperationDateAssigned;
 use App\Models\LineField;
 use App\Models\LineSku;
@@ -18,6 +19,7 @@ use App\Observers\WeeklyPlanTaskObserver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Override;
 
 class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
@@ -324,7 +326,58 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
                 break;
         }
 
+        $this->notifyPackingMaterialReturn($task);
+
         return $task;
+    }
+
+    /**
+     * Email the warehouse the packing material to return when a finished task produced fewer boxes than planned.
+     * Skipped for product lines, tasks without deliveries or with nothing to return. Any failure is logged and
+     * never breaks the task closing.
+     */
+    private function notifyPackingMaterialReturn(WeeklyPlanTask $task): void
+    {
+        try {
+            $returnTask = $task->fresh([
+                'weeklyPlan',
+                'performance.sku.packingMaterialItems.item',
+                'performance.line',
+                'packingMaterialTransactions.items.packingMaterial',
+            ]);
+
+            if ($returnTask->performance?->line?->capture_type === CaptureType::Product) {
+                return;
+            }
+
+            if ((float) ($returnTask->produced_boxes ?? 0) >= (float) $returnTask->boxes) {
+                return;
+            }
+
+            $hasDeliveries = $returnTask->packingMaterialTransactions
+                ->contains(fn ($transaction): bool => $transaction->type === PackingMaterialTransactionType::Delivery);
+
+            if (! $hasDeliveries) {
+                return;
+            }
+
+            $result = $this->packingMaterialReturnCalculator->calculate($returnTask);
+
+            $hasQuantityToReturn = collect($result['rows'])->contains(fn (array $row): bool => $row['quantity'] > 0);
+
+            if (! $hasQuantityToReturn) {
+                return;
+            }
+
+            MailHandler::notifyPackingMaterialReturnRecipients(
+                new PackingMaterialReturnRequired($returnTask, $result['missing_boxes'], $result['rows'])
+            );
+        } catch (\Throwable $th) {
+            Log::error('No se pudo notificar la devolución de material de empaque.', [
+                'weekly_plan_task_id' => $task->id,
+                'message' => $th->getMessage(),
+            ]);
+        }
     }
 
     public function endWeeklyPlanLotTask(mixed $task)
