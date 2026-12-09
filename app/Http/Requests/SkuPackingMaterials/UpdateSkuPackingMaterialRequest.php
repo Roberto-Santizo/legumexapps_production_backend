@@ -23,7 +23,7 @@ class UpdateSkuPackingMaterialRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'lbs_per_item' => ['required', 'numeric'],
+            'items_per_box' => ['required', 'integer', 'min:1'],
             'sku_code' => ['required', 'exists:stock_keeping_units,code'],
             'packing_material_id' => ['required', 'exists:packing_materials,id'],
         ];
@@ -32,8 +32,9 @@ class UpdateSkuPackingMaterialRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'lbs_per_item.required' => 'Las libras por artículo son obligatorias.',
-            'lbs_per_item.numeric' => 'Las libras por artículo deben ser un valor numérico.',
+            'items_per_box.required' => 'La cantidad de artículos por caja es obligatoria.',
+            'items_per_box.integer' => 'La cantidad de artículos por caja debe ser un número entero.',
+            'items_per_box.min' => 'La cantidad de artículos por caja debe ser al menos 1.',
 
             'sku_code.required' => 'El SKU es obligatorio.',
             'sku_code.exists' => 'El SKU no existe.',

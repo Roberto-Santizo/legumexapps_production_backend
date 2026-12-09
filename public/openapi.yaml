@@ -2216,7 +2216,7 @@ paths:
     get:
       tags: [DraftWeeklyPlans]
       summary: Necesidad de material de empaque del plan
-      description: Agrupado por material; `value` = Σ (cajas × presentación) / lbs_per_item.
+      description: Agrupado por material; `value` = Σ cajas × items_per_box.
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -2447,7 +2447,7 @@ paths:
         Descarga un `.xlsx` con una fila por cada item de empaque (receta del SKU) de cada tarea del plan
         (cualquier estado, incluidas las que no tienen fecha de operación). Tareas sin SKU o sin items no generan filas.
         Columnas: SKU, DESCRIPCIÓN, FECHA DE PLANIFICACIÓN, CÓDIGO MATERIAL, MATERIAL, CANTIDAD, DESTINO.
-        CANTIDAD = cajas × presentación / lbs_per_item (2 decimales); vacía si lbs_per_item es nulo o 0. DESTINO = nombre de la línea.
+        CANTIDAD = cajas × items_per_box (2 decimales); vacía si items_per_box es nulo o 0. DESTINO = nombre de la línea.
         Orden: SKU, descripción, fecha (sin fecha al final), código de material, material, cantidad, destino, id de tarea.
         Un plan sin tareas o sin items devuelve solo los encabezados.
         Requiere permiso `weekly-plans.view`. El cliente debe pedir la respuesta como `blob`; los errores llegan como JSON.
@@ -2688,8 +2688,8 @@ paths:
         Precarga para registrar la devolución de material de empaque de una tarea finalizada con menos cajas de las
         planificadas. Devuelve una fila por item entregado (transacciones `type = 1` de la tarea), ordenadas por id.
 
-        `quantity` es la sugerencia a devolver: por material, `(boxes − produced_boxes) × presentation / lbs_per_item`
-        (2 decimales; `0` si `lbs_per_item` es nulo o 0), asignada del último item entregado al primero sin superar
+        `quantity` es la sugerencia a devolver: por material, `(boxes − produced_boxes) × items_per_box`
+        (2 decimales; `0` si `items_per_box` es nulo o 0), asignada del último item entregado al primero sin superar
         `delivered_quantity`. Materiales entregados fuera de la receta y tareas con `produced_boxes ≥ boxes` → `0`.
 
         Errores `400`: `Solo se pueden consultar devoluciones de una tarea finalizada`,
@@ -2779,8 +2779,8 @@ paths:
           (o los campos de sistema del tipo más observaciones si la línea no tiene). Fila TOTAL con `=SUM` en las
           columnas numéricas, excepto `pallet_number` y porcentajes.
         - **2. Tiempos Ineficientes:** una fila por tiempo muerto ordenada por inicio; fila TOTAL de horas.
-        - **3. Material de Empaque:** una fila por item de la receta del SKU. CONSUMO = cajas × presentación /
-          lbs_per_item (2 decimales; `produced_boxes` si la tarea está finalizada; vacío si lbs_per_item es nulo o 0).
+        - **3. Material de Empaque:** una fila por item de la receta del SKU. CONSUMO = cajas × items_per_box
+          (2 decimales; `produced_boxes` si la tarea está finalizada; vacío si items_per_box es nulo o 0).
           DAÑO EN LÍNEA, DAÑO DE FÁBRICA y TIPO vacíos; % DESPERDICIO es fórmula.
         Requiere permiso `weekly-plan-tasks.production-control`. El cliente debe pedir la respuesta como `blob`;
         los errores llegan como JSON.
@@ -4563,7 +4563,7 @@ components:
       type: object
       properties:
         id: { type: integer }
-        lbs_per_item: { type: number }
+        items_per_box: { type: integer, minimum: 1, description: Artículos del material entregados por cada caja del SKU }
         sku: { type: string, description: Código del SKU }
         sku_id: { type: integer }
         packing_material: { type: string }
@@ -4573,9 +4573,9 @@ components:
         updated_at: { type: string, examples: ['01-10-2026 08:30:00 AM'] }
     SkuPackingMaterialInput:
       type: object
-      required: [lbs_per_item, sku_code, packing_material_id]
+      required: [items_per_box, sku_code, packing_material_id]
       properties:
-        lbs_per_item: { type: number }
+        items_per_box: { type: integer, minimum: 1, description: Artículos del material entregados por cada caja del SKU }
         sku_code: { type: string }
         packing_material_id: { type: integer }
     SkuRawMaterial:
@@ -4766,13 +4766,13 @@ components:
     TaskPackingMaterialItem:
       type: object
       properties:
-        quantity: { type: number, description: (cajas × presentación) / lbs_per_item }
+        quantity: { type: number, description: cajas × items_per_box }
         lote: { type: string, description: Siempre vacío }
         destination: { type: string, description: Nombre de la línea }
         packing_material_id: { type: integer }
         packing_material_name: { type: [string, 'null'] }
         packing_material_code: { type: [string, 'null'] }
-        lbs_per_item: { type: number }
+        items_per_box: { type: integer }
     TaskPackingMaterialReturnItem:
       type: object
       properties:

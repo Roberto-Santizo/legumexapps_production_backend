@@ -21,13 +21,11 @@ class PackingMaterialReturnCalculator
     public function calculate(WeeklyPlanTask $task): array
     {
         $missingBoxes = max((float) $task->boxes - (float) ($task->produced_boxes ?? 0), 0.0);
-        $presentation = (float) ($task->performance?->sku?->presentation ?? 0);
 
         /** @var array<int, float> $returnTotals */
         $returnTotals = [];
         foreach ($task->performance?->sku?->packingMaterialItems ?? [] as $recipeItem) {
-            $lbsPerItem = (float) ($recipeItem->lbs_per_item ?? 0);
-            $total = $lbsPerItem > 0 ? $missingBoxes * $presentation / $lbsPerItem : 0.0;
+            $total = $missingBoxes * (float) ($recipeItem->items_per_box ?? 0);
 
             $returnTotals[$recipeItem->packing_material_id] = ($returnTotals[$recipeItem->packing_material_id] ?? 0) + $total;
         }

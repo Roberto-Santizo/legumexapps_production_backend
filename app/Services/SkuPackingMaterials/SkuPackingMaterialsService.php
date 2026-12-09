@@ -17,7 +17,7 @@ class SkuPackingMaterialsService implements SkuPackingMaterialsServiceInterface
         $sku = Sku::where('code', '=', $data['sku_code'])->first();
 
         $payload = [
-            'lbs_per_item' => $data['lbs_per_item'],
+            'items_per_box' => $data['items_per_box'],
             'sku_id' => $sku->id,
             'packing_material_id' => $data['packing_material_id'],
         ];
@@ -60,7 +60,7 @@ class SkuPackingMaterialsService implements SkuPackingMaterialsServiceInterface
         $sku = Sku::where('code', '=', $data['sku_code'])->first();
 
         $payload = [
-            'lbs_per_item' => $data['lbs_per_item'],
+            'items_per_box' => $data['items_per_box'],
             'sku_id' => $sku->id,
             'packing_material_id' => $data['packing_material_id'],
         ];

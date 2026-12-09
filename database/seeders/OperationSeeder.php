@@ -546,11 +546,9 @@ class OperationSeeder extends Seeder
             'updated_at' => $deliveredAt,
         ]);
 
-        $plannedLbs = $boxes * (float) $sku->presentation;
-
         foreach ($sku->packingMaterialItems as $recipeItem) {
             $this->insertRow('packing_material_transaction_items', [
-                'quantity' => ceil($plannedLbs / $recipeItem->lbs_per_item),
+                'quantity' => $boxes * $recipeItem->items_per_box,
                 'lote' => sprintf('LME%s%03d', $deliveredAt->format('ymd'), $recipeItem->packing_material_id % 1000),
                 'destination' => $destination,
                 'packing_material_id' => $recipeItem->packing_material_id,
@@ -619,10 +617,9 @@ class OperationSeeder extends Seeder
         $now = $this->now;
 
         if (! $sku->packingMaterialItems()->exists()) {
-            $presentation = (float) $sku->presentation;
-            $components = ['CAJA' => $presentation, 'BOLSA' => $presentation / $this->random->getInt(1, 4), 'ETIQUETA' => $presentation];
+            $components = ['CAJA' => 1, 'BOLSA' => $this->random->getInt(1, 4), 'ETIQUETA' => $this->random->getInt(1, 5)];
 
-            foreach ($components as $prefix => $lbsPerItem) {
+            foreach ($components as $prefix => $itemsPerBox) {
                 $materialIds = PackingMaterial::where('blocked', false)->where('name', 'like', "{$prefix}%")->orderBy('id')->pluck('id')->all();
 
                 if ($materialIds === []) {
@@ -630,7 +627,7 @@ class OperationSeeder extends Seeder
                 }
 
                 $this->insertRow('sku_packing_materials', [
-                    'lbs_per_item' => round($lbsPerItem, 4),
+                    'items_per_box' => $itemsPerBox,
                     'sku_id' => $sku->id,
                     'packing_material_id' => $materialIds[$this->random->getInt(0, count($materialIds) - 1)],
                 ], $now);

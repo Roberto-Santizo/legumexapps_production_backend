@@ -316,7 +316,7 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
 
             $this->writeValue($sheet, $this->cell(self::FIRST_COLUMN, $currentRow), $recipeItem->item?->code);
             $this->writeValue($sheet, $this->cell(self::FIRST_COLUMN + 1, $currentRow), $recipeItem->item?->name);
-            $this->writeValue($sheet, $consumptionCell, $this->calculateConsumption($boxes, $sku->presentation, $recipeItem->lbs_per_item), self::DECIMAL_FORMAT);
+            $this->writeValue($sheet, $consumptionCell, $this->calculateConsumption($boxes, $recipeItem->items_per_box), self::DECIMAL_FORMAT);
             $sheet->getStyle($this->range(self::FIRST_COLUMN + 4, $currentRow, self::FIRST_COLUMN + 5, $currentRow))
                 ->getNumberFormat()->setFormatCode(self::DECIMAL_FORMAT);
             $sheet->setCellValue($wasteCell, "=IFERROR(({$lineDamageCell}+{$factoryDamageCell})/{$consumptionCell},\"\")");
@@ -330,15 +330,15 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
 
     /**
      * Misma fórmula que `quantity` de WeeklyPlanTaskPackingMaterialItemResource, redondeada a 2 decimales;
-     * `null` si el item no define libras por unidad.
+     * `null` si el item no define artículos por caja.
      */
-    private function calculateConsumption(mixed $boxes, mixed $presentation, mixed $lbsPerItem): ?float
+    private function calculateConsumption(mixed $boxes, mixed $itemsPerBox): ?float
     {
-        if ($lbsPerItem === null || (float) $lbsPerItem == 0.0) {
+        if ($itemsPerBox === null || (int) $itemsPerBox === 0) {
             return null;
         }
 
-        return round(((float) ($boxes ?? 0) * (float) ($presentation ?? 0)) / (float) $lbsPerItem, 2);
+        return round((float) ($boxes ?? 0) * (int) $itemsPerBox, 2);
     }
 
     /**
