@@ -12,7 +12,7 @@ Cada feature `<Feature>` (plural, PascalCase) tiene:
 - `app/Http/Requests/<Feature>/` — FormRequests (`Create…Request`, `Update…Request`). Compartidos en `app/Http/Requests/shared/`.
 - `app/Http/Resources/<Feature>/` — `<Model>Resource` + `Paginated<Feature>Resource` (`data`, `total`, `currentPage`, `lastPage`). Todo formateo de salida va aquí.
 - `app/Http/Controllers/<Feature>Controller.php` — inyecta la interface por método; cada acción en `try/catch` devolviendo `ResponseHandler::success($data, '<Mensaje en español>', $code)` o `ResponseHandler::error($th)`.
-- `routes/<feature>.php` — rutas bajo `Route::middleware('jwt.auth')`; incluir con `require` en `routes/api.php`. Rutas custom (ej. `uploadFile`) antes de `apiResource`.
+- `routes/<feature>.php` — rutas bajo `Route::middleware('jwt.auth')`; incluir con `require` en `routes/api.php`. Rutas custom (ej. `uploadFile`) antes de `apiResource`. Cada ruta lleva `->middleware('permission:<recurso>.<accion>')` (ver Permisos).
   - Sub-recursos de una feature padre (ej. `WeeklyPlanTaskEmployees`, `WeeklyPlanTaskObservations`) van en el archivo de rutas del padre (`routes/weeklyplantasks.php`), no en uno propio. Acciones custom en el grupo `// FUNCTIONALITYS`, en camelCase (`/weekly-plan-tasks/{id}/confirmEmployees`).
 
 Un Service puede depender de otro inyectando su **interface** por constructor (ej. `WeeklyPlanTaskEmployeesService` → `WeeklyPlanTasksServiceInterface`) para reusar `get…ById` y sus `NotFoundError`.
@@ -26,8 +26,25 @@ Usar el skill `model-feature-scaffold` para generar una feature nueva.
 - Formato de respuesta: `{ statusCode, message, data, ...extras }` (ver `app/Helpers/ResponseHandler.php`).
 - Mensajes al usuario y errores de validación en español.
 - Carga masiva Excel: `maatwebsite/excel`, clases en `app/Imports/`, endpoint `POST /<feature>/uploadFile`; validar todas las filas y lanzar un único `BadRequestError` con errores por línea antes de insertar.
+- Exportación Excel: clases en `app/Exports/`; el Service expone `get…ForExport($id)` (datos crudos + modelo padre) y el controller devuelve `Excel::download(new …Export(...), "<Nombre> {week}-{year}.xlsx")` dentro del `try/catch`. Endpoint `GET /<feature>/{id}/export…`. `Content-Disposition` ya está en `exposed_headers` de `config/cors.php`.
 - Escrituras multi-tabla dentro de `DB::transaction`.
 - Lógica de orquestación compleja en `app/Actions/<Feature>/`.
+- Cálculos puros (KPIs, campos calculados de capturas) en `app/Calculators/`, inyectados en Services.
+- Enums en `app/Enums/` (ej. `CaptureType`: pallet/lot/product, con helpers `unitLabel()`, `recordsRelation()`).
+
+## Permisos
+
+- Middleware `permission:a.b,c.d` (`App\Http\Middleware\HasPermission`): pasa si `role === 'admin'` o el usuario tiene **alguno** de los permisos; si no → 403.
+- Nombres `recurso.accion`: `view` (GET), `manage` (escrituras, incluye `uploadFile`), `update`, `execute` (operación en planta), `confirm`/`use` (acciones puntuales).
+- Permiso nuevo → agregarlo en `database/seeders/PermissionSeeder.php`.
+- Rutas de administración (`/users`, `/user-permissions`, `/permissions`) siguen siendo solo `admin`.
+- Detalle para frontend: `references/route-permissions.md`.
+
+## Documentación
+
+- Contrato OpenAPI en `public/openapi.yaml`: actualizarlo al agregar/cambiar endpoints (commit `docs(spec-NN): …`).
+- `references/*.md`: guías de integración para frontend por feature (filtros en `list-filters.md`).
+- `templates/*.xlsx`: plantillas de carga masiva.
 
 ## Infra
 
@@ -35,6 +52,9 @@ Usar el skill `model-feature-scaffold` para generar una feature nueva.
 - Archivos: S3 (`Storage::disk('s3')`), URLs públicas expuestas desde Resources.
 - Correo: Resend vía `App\Helpers\MailHandler`; Mailables en `app/Mail/`.
 - Cola: `database`. Job `SyncBiometricEmployees` usa `BiometricQueriesServiceInterface`.
+- Scheduler (`routes/console.php`, TZ `America/Guatemala`): `SyncBiometricEmployees` diario 05:15; comando `reports:daily-line-audio` (hora en `config('services.daily_line_reports')`) → job `SendDailyLineAudioReport`.
+- IA: `laravel/ai` (default OpenAI). Agentes en `app/Ai/Agents/` (`WeeklyPlanTaskAssistant` conversacional, `DailyLineReportAgent`), tools de solo lectura en `app/Ai/Tools/`. Feature `WeeklyPlanTaskAssistant`; conversación vía header `X-Conversation-Id`.
+- Telegram: feature `Telegram` (`config('services.telegram')`), usada por job `SendDailyLineAudioReport` para enviar audios (generados en `DailyLineReports`).
 - Biométrico (API externa): toda consulta HTTP va en la feature `BiometricQueries` (solo lectura; si falla devuelve `[]`); URLs/keys en `config('services.biometric')`.
 - Observers: `WeeklyPlanTaskObserver` (bitácora de cambios / notificaciones).
 

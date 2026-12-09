@@ -45,8 +45,6 @@ class SendDailyLineAudioReports extends Command
         } catch (Throwable $th) {
             report($th);
             $this->error('Hubo un error al generar el reporte diario');
-            $this->notifyError($telegramService);
-
             return self::FAILURE;
         }
 
