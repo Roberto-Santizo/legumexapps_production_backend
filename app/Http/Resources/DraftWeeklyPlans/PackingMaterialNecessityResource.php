@@ -18,10 +18,10 @@ class PackingMaterialNecessityResource extends JsonResource
         $tasks = $this->tasks()->with('sku.packingMaterialItems.item')->get();
 
         return $tasks->flatMap(fn ($task) => $task->sku->packingMaterialItems->map(fn ($recipeItem) => [
-                'code' => $recipeItem->item->code,
-                'name' => $recipeItem->item->name,
-                'quantity' => ($task->boxes * $task->sku->presentation) / $recipeItem->lbs_per_item,
-            ]))
+            'code' => $recipeItem->item->code,
+            'name' => $recipeItem->item->name,
+            'quantity' => $task->boxes * $recipeItem->items_per_box,
+        ]))
             ->groupBy('code')
             ->map(fn (Collection $items) => [
                 'label' => "{$items->first()['name']} - {$items->first()['code']}",

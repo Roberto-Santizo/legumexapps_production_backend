@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PackingMaterialTransactionsController;
 use App\Http\Controllers\WeeklyPlanTaskAssistantController;
 use App\Http\Controllers\WeeklyPlanTaskEmployeesController;
 use App\Http\Controllers\WeeklyPlanTaskLotRecordsController;
@@ -44,6 +45,8 @@ Route::middleware('jwt.auth')->group(function () {
     Route::post('/weekly-plan-tasks/assignOperationDate', [WeeklyPlanTasksController::class, 'assignOperationDate'])->middleware('permission:weekly-plan-tasks.manage');
     Route::post('/weekly-plan-tasks/splitTask', [WeeklyPlanTasksController::class, 'splitTask'])->middleware('permission:weekly-plan-tasks.manage');
     Route::get('/weekly-plan-tasks/{id}/packingMaterialItems', [WeeklyPlanTasksController::class, 'packingMaterialItems'])->middleware('permission:weekly-plan-tasks.view');
+    Route::get('/weekly-plan-tasks/{id}/packingMaterialReturnItems', [WeeklyPlanTasksController::class, 'packingMaterialReturnItems'])->middleware('permission:weekly-plan-tasks.view');
+    Route::post('/weekly-plan-tasks/{id}/packingMaterialReturn', [PackingMaterialTransactionsController::class, 'createReturn'])->middleware('permission:packing-material-transactions.manage');
     Route::get('/weekly-plan-tasks/{id}/exportTemplate', [WeeklyPlanTasksController::class, 'exportTemplate'])->middleware('permission:weekly-plan-tasks.production-control');
     Route::post('/weekly-plan-tasks/{id}/start', [WeeklyPlanTasksController::class, 'start'])->middleware('permission:weekly-plan-tasks.execute');
     Route::post('/weekly-plan-tasks/{id}/end', [WeeklyPlanTasksController::class, 'end'])->middleware('permission:weekly-plan-tasks.execute');

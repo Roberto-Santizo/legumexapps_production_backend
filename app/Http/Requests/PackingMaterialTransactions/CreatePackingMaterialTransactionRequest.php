@@ -28,7 +28,7 @@ class CreatePackingMaterialTransactionRequest extends FormRequest
             'observations' => ['nullable', 'string'],
             'responsable_signature' => ['required', 'image', 'mimes:png', 'max:1024'],
             'user_signature' => ['required', 'image', 'mimes:png', 'max:1024'],
-            'type' => ['required', 'integer'],
+            'type' => ['required', 'integer', 'in:1'],
             'weekly_plan_task_id' => ['nullable', 'integer', 'exists:weekly_plan_tasks,id'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.quantity' => ['required', 'numeric'],
@@ -61,6 +61,7 @@ class CreatePackingMaterialTransactionRequest extends FormRequest
 
             'type.required' => 'El tipo es obligatorio.',
             'type.integer' => 'El tipo debe ser un número entero.',
+            'type.in' => 'El tipo de transacción debe ser entrega. Las devoluciones se registran desde la tarea.',
 
             'weekly_plan_task_id.integer' => 'La tarea del plan semanal debe ser un número entero.',
             'weekly_plan_task_id.exists' => 'La tarea del plan semanal no existe.',

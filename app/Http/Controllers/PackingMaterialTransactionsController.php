@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ResponseHandler;
+use App\Http\Requests\PackingMaterialTransactions\CreatePackingMaterialReturnRequest;
 use App\Http\Requests\PackingMaterialTransactions\CreatePackingMaterialTransactionRequest;
 use App\Http\Requests\PackingMaterialTransactions\UpdatePackingMaterialTransactionRequest;
 use App\Http\Resources\PackingMaterialTransactions\PackingMaterialTransactionResource;
@@ -39,6 +40,20 @@ class PackingMaterialTransactionsController extends Controller
             $service->createPackingMaterialTransaction($data);
 
             return ResponseHandler::success(null, 'Transacción de Material de Empaque Creada Correctamente', 201);
+        } catch (\Throwable $th) {
+            return ResponseHandler::error($th);
+        }
+    }
+
+    /**
+     * Register the packing material returned for the given weekly plan task.
+     */
+    public function createReturn(string $id, CreatePackingMaterialReturnRequest $request, PackingMaterialTransactionsServiceInterface $service)
+    {
+        try {
+            $service->createPackingMaterialReturn($id, $request->validated());
+
+            return ResponseHandler::success(null, 'Devolución de material de empaque registrada correctamente', 201);
         } catch (\Throwable $th) {
             return ResponseHandler::error($th);
         }

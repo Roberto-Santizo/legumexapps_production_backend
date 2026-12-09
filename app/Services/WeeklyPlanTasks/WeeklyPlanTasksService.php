@@ -2,23 +2,30 @@
 
 namespace App\Services\WeeklyPlanTasks;
 
+use App\Calculators\PackingMaterialReturnCalculator;
 use App\Enums\CaptureType;
+use App\Enums\PackingMaterialTransactionType;
 use App\Errors\BadRequestError;
 use App\Errors\NotFoundError;
 use App\Helpers\MailHandler;
 use App\Interfaces\WeeklyPlanTasks\WeeklyPlanTasksServiceInterface;
+use App\Mail\PackingMaterialReturnRequired;
 use App\Mail\WeeklyPlanTasksOperationDateAssigned;
 use App\Models\LineField;
 use App\Models\LineSku;
+use App\Models\PackingMaterialTransactionItem;
 use App\Models\WeeklyPlanTask;
 use App\Observers\WeeklyPlanTaskObserver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Override;
 
 class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 {
+    public function __construct(private PackingMaterialReturnCalculator $packingMaterialReturnCalculator) {}
+
     #[Override]
     public function createWeeklyPlanTask(array $data, mixed $user)
     {
@@ -34,7 +41,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
             'operation_date' => $data['operation_date'],
             'weekly_plan_id' => $data['weekly_plan_id'],
             'line_sku_id' => $data['line_sku_id'],
-            'created_by' => $user->id
+            'created_by' => $user->id,
         ];
 
         $weeklyPlanTask = WeeklyPlanTask::create($payload);
@@ -72,7 +79,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 
         if ($request->query('skuCode')) {
             $query->whereHas('performance.sku', function ($sku) use ($request) {
-                $sku->where('code', 'LIKE', '%' . $request->query('skuCode') . '%');
+                $sku->where('code', 'LIKE', '%'.$request->query('skuCode').'%');
             });
         }
 
@@ -240,12 +247,53 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
     }
 
     /**
+     * Get the packing material to return for a finished task: one row per delivered item with the suggested quantity.
+     * The task must be finished, belong to a line that is not product, have deliveries and no return yet.
+     *
+     * @return array{missing_boxes: float, rows: array<int, array{item: PackingMaterialTransactionItem, delivered_quantity: float, quantity: float}>}
+     */
+    #[Override]
+    public function getPackingMaterialReturnItemsByTaskId(string $id): array
+    {
+        $task = $this->getWeeklyPlanTaskById($id);
+        $task->load([
+            'performance.sku.packingMaterialItems.item',
+            'performance.line',
+            'packingMaterialTransactions.items.packingMaterial',
+        ]);
+
+        if (! $task->performance?->sku) {
+            throw new NotFoundError('La tarea del plan semanal no tiene un SKU asociado');
+        }
+
+        if ((int) $task->status !== WeeklyPlanTask::STATUS_FINISHED) {
+            throw new BadRequestError('Solo se pueden consultar devoluciones de una tarea finalizada');
+        }
+
+        if ($task->performance->line?->capture_type === CaptureType::Product) {
+            throw new BadRequestError('La línea de la tarea no admite devoluciones de material de empaque');
+        }
+
+        $transactions = $task->packingMaterialTransactions;
+
+        if ($transactions->contains(fn ($transaction): bool => $transaction->type === PackingMaterialTransactionType::Return)) {
+            throw new BadRequestError('La tarea ya tiene una devolución de material de empaque registrada');
+        }
+
+        if (! $transactions->contains(fn ($transaction): bool => $transaction->type === PackingMaterialTransactionType::Delivery)) {
+            throw new BadRequestError('La tarea no tiene entregas de material de empaque registradas');
+        }
+
+        return $this->packingMaterialReturnCalculator->calculate($task);
+    }
+
+    /**
      * Start a task ready for execution: set its start date and move it from status 3 to 4.
      */
     #[Override]
     public function startWeeklyPlanTask(string $id)
     {
-        return $this->transitionWeeklyPlanTask($id, 3, 4, fn() => [
+        return $this->transitionWeeklyPlanTask($id, 3, 4, fn () => [
             'start_date' => now(),
         ], 'Solo se puede iniciar una tarea lista para ejecución');
     }
@@ -262,7 +310,9 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
     public function endWeeklyPlanTask(string $id, array $data)
     {
         $task = $this->getWeeklyPlanTaskById($id);
-        if ($task->status == 5) throw new BadRequestError("La tarea ya fue cerrada", 400);
+        if ($task->status == 5) {
+            throw new BadRequestError('La tarea ya fue cerrada', 400);
+        }
 
         switch ($task->performance->line->capture_type->value) {
             case 'lot':
@@ -278,43 +328,101 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
                 break;
         }
 
+        $this->notifyPackingMaterialReturn($task);
+
         return $task;
+    }
+
+    /**
+     * Email the warehouse the packing material to return when a finished task produced fewer boxes than planned.
+     * Skipped for product lines, tasks without deliveries or with nothing to return. Any failure is logged and
+     * never breaks the task closing.
+     */
+    private function notifyPackingMaterialReturn(WeeklyPlanTask $task): void
+    {
+        try {
+            $returnTask = $task->fresh([
+                'weeklyPlan',
+                'performance.sku.packingMaterialItems.item',
+                'performance.line',
+                'packingMaterialTransactions.items.packingMaterial',
+            ]);
+
+            if ($returnTask->performance?->line?->capture_type === CaptureType::Product) {
+                return;
+            }
+
+            if ((float) ($returnTask->produced_boxes ?? 0) >= (float) $returnTask->boxes) {
+                return;
+            }
+
+            $hasDeliveries = $returnTask->packingMaterialTransactions
+                ->contains(fn ($transaction): bool => $transaction->type === PackingMaterialTransactionType::Delivery);
+
+            if (! $hasDeliveries) {
+                return;
+            }
+
+            $result = $this->packingMaterialReturnCalculator->calculate($returnTask);
+
+            $hasQuantityToReturn = collect($result['rows'])->contains(fn (array $row): bool => $row['quantity'] > 0);
+
+            if (! $hasQuantityToReturn) {
+                return;
+            }
+
+            MailHandler::notifyPackingMaterialReturnRecipients(
+                new PackingMaterialReturnRequired($returnTask, $result['missing_boxes'], $result['rows'])
+            );
+        } catch (\Throwable $th) {
+            Log::error('No se pudo notificar la devolución de material de empaque.', [
+                'weekly_plan_task_id' => $task->id,
+                'message' => $th->getMessage(),
+            ]);
+        }
     }
 
     public function endWeeklyPlanLotTask(mixed $task)
     {
-        if ($task->lotRecords->count() == 0) throw new BadRequestError("La tarea no cuenta con tomas de rendimientos asociados");
+        if ($task->lotRecords->count() == 0) {
+            throw new BadRequestError('La tarea no cuenta con tomas de rendimientos asociados');
+        }
         $sku = $task->performance->sku;
-
 
         $task->weighed_pounds = $task['lot_records_sum_intake_lbs'];
         $task->produced_boxes = $task['lot_records_sum_trimmed_lbs'] / $sku->presentation;
-        $task->produced_pallets =  $sku->boxes_per_pallet ? $task->produced_boxes / $sku->boxes_per_pallet : 0;
+        $task->produced_pallets = $sku->boxes_per_pallet ? $task->produced_boxes / $sku->boxes_per_pallet : 0;
         $this->closeWeeklyPlanTask($task, 5);
+
         return $task;
     }
 
     public function endWeeklyPlanPalletTask(mixed $task, array $data)
     {
-        if ($task->performanceRecords->count() == 0) throw new BadRequestError("La tarea no cuenta con tomas de rendimientos asociados");
+        if ($task->performanceRecords->count() == 0) {
+            throw new BadRequestError('La tarea no cuenta con tomas de rendimientos asociados');
+        }
 
         $task->weighed_pounds = $task['performance_records_sum_scale_weight'];
         $task->produced_boxes = $task['performance_records_sum_boxes'];
-        $task->produced_pallets =  $task->produced_boxes / $task->performance->sku->boxes_per_pallet;
+        $task->produced_pallets = $task->produced_boxes / $task->performance->sku->boxes_per_pallet;
         $task->waste_pounds = $data['waste_pounds'];
         $this->closeWeeklyPlanTask($task, 5);
+
         return $task;
     }
 
     public function endWeeklyPlanProductTask(mixed $task)
     {
-        if ($task->productRecords->count() == 0) throw new BadRequestError("La tarea no cuenta con tomas de rendimientos asociados");
-
+        if ($task->productRecords->count() == 0) {
+            throw new BadRequestError('La tarea no cuenta con tomas de rendimientos asociados');
+        }
 
         $task->weighed_pounds = 0;
         $task->produced_boxes = 0;
-        $task->produced_pallets  = 0;
+        $task->produced_pallets = 0;
         $this->closeWeeklyPlanTask($task, 5);
+
         return $task;
     }
 
@@ -324,7 +432,6 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
         $task->status = $status;
         $task->save();
     }
-
 
     /**
      * Records can only be captured on lines of the given family that already have their capture fields configured.

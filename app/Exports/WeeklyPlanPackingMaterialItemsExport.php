@@ -54,7 +54,7 @@ class WeeklyPlanPackingMaterialItemsExport implements FromCollection, ShouldAuto
                     'operation_date' => $task->operation_date,
                     'material_code' => $recipeItem->item?->code,
                     'material_name' => $recipeItem->item?->name,
-                    'quantity' => $this->calculateQuantity($task->boxes, $sku->presentation, $recipeItem->lbs_per_item),
+                    'quantity' => $this->calculateQuantity($task->boxes, $recipeItem->items_per_box),
                     'destination' => $task->performance?->line?->name,
                 ]);
             })
@@ -153,12 +153,12 @@ class WeeklyPlanPackingMaterialItemsExport implements FromCollection, ShouldAuto
     /**
      * Misma fórmula que `quantity` de WeeklyPlanTaskPackingMaterialItemResource, redondeada a 2 decimales.
      */
-    private function calculateQuantity(mixed $boxes, mixed $presentation, mixed $lbsPerItem): ?float
+    private function calculateQuantity(mixed $boxes, mixed $itemsPerBox): ?float
     {
-        if ($lbsPerItem === null || (float) $lbsPerItem == 0.0) {
+        if ($itemsPerBox === null || (int) $itemsPerBox === 0) {
             return null;
         }
 
-        return round(((float) $boxes * (float) ($presentation ?? 0)) / (float) $lbsPerItem, 2);
+        return round((float) ($boxes ?? 0) * (int) $itemsPerBox, 2);
     }
 }

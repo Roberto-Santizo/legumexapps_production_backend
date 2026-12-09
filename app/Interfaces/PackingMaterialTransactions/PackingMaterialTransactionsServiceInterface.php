@@ -8,6 +8,8 @@ interface PackingMaterialTransactionsServiceInterface
 {
     public function createPackingMaterialTransaction(array $data);
 
+    public function createPackingMaterialReturn(string $taskId, array $data);
+
     public function getPackingMaterialTransactions(?string $limit, Request $request);
 
     public function getPackingMaterialTransactionById(string $id);

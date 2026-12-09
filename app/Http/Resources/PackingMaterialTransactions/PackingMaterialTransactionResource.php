@@ -22,7 +22,7 @@ class PackingMaterialTransactionResource extends JsonResource
             'observations' => $this->observations ?? '',
             'responsable_signature' => Storage::disk('s3')->url($this->responsable_signature),
             'user_signature' => Storage::disk('s3')->url($this->user_signature),
-            'type' => $this->type,
+            'type' => $this->type->value,
             'user_id' => $this->user_id,
             'user_name' => $this->user->name,
             'weekly_plan_task_id' => $this->weekly_plan_task_id,

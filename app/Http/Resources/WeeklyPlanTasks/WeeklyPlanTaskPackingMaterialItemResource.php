@@ -17,13 +17,13 @@ class WeeklyPlanTaskPackingMaterialItemResource extends JsonResource
         $sku = $this->performance->sku;
 
         return $sku->packingMaterialItems->map(fn ($recipeItem) => [
-            'quantity' => ($this->boxes * $sku->presentation) / $recipeItem->lbs_per_item,
+            'quantity' => $this->boxes * $recipeItem->items_per_box,
             'lote' => '',
             'destination' => $this->performance->line->name,
             'packing_material_id' => $recipeItem->packing_material_id,
             'packing_material_name' => $recipeItem->item?->name,
             'packing_material_code' => $recipeItem->item?->code,
-            'lbs_per_item' => $recipeItem->lbs_per_item,
+            'items_per_box' => $recipeItem->items_per_box,
         ])->all();
     }
 }

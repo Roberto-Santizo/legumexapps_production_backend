@@ -133,6 +133,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Packing Material Return Recipients
+    |--------------------------------------------------------------------------
+    |
+    | Comma separated list of addresses (warehouse) notified when a weekly plan
+    | task ends with fewer boxes than planned and packing material has to be
+    | returned. Leaving the environment variable empty turns it off.
+    |
+    */
+
+    'packing_material_return_recipients' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('MAIL_PACKING_MATERIAL_RETURN_RECIPIENTS', ''))
+    ))),
+
+    /*
+    |--------------------------------------------------------------------------
     | Logo URL
     |--------------------------------------------------------------------------
     |
