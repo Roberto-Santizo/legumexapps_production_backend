@@ -84,6 +84,11 @@ class WeeklyPlanTask extends Model
         return $this->hasMany(WeeklyPlanTaskTimeout::class);
     }
 
+    public function packingMaterialTransactions()
+    {
+        return $this->hasMany(PackingMaterialTransaction::class);
+    }
+
     public function openTimeout()
     {
         return $this->hasOne(WeeklyPlanTaskTimeout::class)->whereNull('end_date');
