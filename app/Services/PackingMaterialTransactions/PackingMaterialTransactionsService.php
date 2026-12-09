@@ -2,6 +2,7 @@
 
 namespace App\Services\PackingMaterialTransactions;
 
+use App\Enums\PackingMaterialTransactionType;
 use App\Errors\NotFoundError;
 use App\Interfaces\PackingMaterialTransactions\PackingMaterialTransactionsServiceInterface;
 use App\Models\PackingMaterialTransaction;
@@ -37,7 +38,7 @@ class PackingMaterialTransactionsService implements PackingMaterialTransactionsS
                     PackingMaterialTransactionItem::create($item);
                 }
 
-                if (! empty($data['weekly_plan_task_id'])) {
+                if (! empty($data['weekly_plan_task_id']) && $packingMaterialTransaction->type === PackingMaterialTransactionType::Delivery) {
                     $task = WeeklyPlanTask::find($data['weekly_plan_task_id']);
                     $task->status = 2;
                     $task->save();
