@@ -4814,7 +4814,7 @@ components:
         weekly_plan_task_id: { type: integer }
         pallet_number: { type: [integer, 'null'] }
         lot: { type: [string, 'null'] }
-        recorded_at: { type: [string, 'null'], description: '`H:i`', examples: ['07:25'] }
+        recorded_at: { type: string, readOnly: true, description: 'Hora de creación del registro `H:i` (de `created_at`)', examples: ['07:25'] }
         boxes: { type: [integer, 'null'] }
         liters: { type: [number, 'null'] }
         status: { type: [string, 'null'], examples: [APROBADO] }
@@ -4842,7 +4842,7 @@ components:
           description: '`{ key: valor }` de los campos de entrada asignados a la línea (sistema y custom); sin calculados'
           additionalProperties: true
           examples:
-            - { pallet_number: 1, lot: PA-26279-R5A, recorded_at: '07:25', boxes: 130, scale_weight: 2534, tare: 180, temperatura: 4 }
+            - { pallet_number: 1, lot: PA-26279-R5A, boxes: 130, scale_weight: 2534, tare: 180, temperatura: 4 }
     WeeklyPlanTaskLotRecord:
       type: object
       properties:
@@ -4850,7 +4850,7 @@ components:
         weekly_plan_task_id: { type: integer }
         entry_date: { type: [string, 'null'], format: date, description: 'Fecha de ingreso `Y-m-d`', examples: ['2026-10-06'] }
         lot: { type: [string, 'null'], description: Lote (GRN), examples: ['LX2 - 6791'] }
-        recorded_at: { type: [string, 'null'], description: '`H:i`', examples: ['15:00'] }
+        recorded_at: { type: string, readOnly: true, description: 'Hora de creación del registro `H:i` (de `created_at`)', examples: ['15:00'] }
         intake_lbs: { type: [number, 'null'], description: Peso de libras al ingreso }
         applied_raw_lbs: { type: [number, 'null'], description: MP aplicada }
         trimmed_lbs: { type: [number, 'null'], description: Libras recortadas }
@@ -4877,12 +4877,13 @@ components:
           description: '`{ key: valor }` de los campos de entrada asignados a la línea (sistema y custom); sin calculados'
           additionalProperties: true
           examples:
-            - { entry_date: '2026-10-06', lot: 'LX2 - 6791', recorded_at: '15:00', intake_lbs: 22803.5, applied_raw_lbs: 18064.5, trimmed_lbs: 8127, overripe_lbs: 47 }
+            - { entry_date: '2026-10-06', lot: 'LX2 - 6791', intake_lbs: 22803.5, applied_raw_lbs: 18064.5, trimmed_lbs: 8127, overripe_lbs: 47 }
     WeeklyPlanTaskProductRecord:
       type: object
       properties:
         id: { type: integer }
         weekly_plan_task_id: { type: integer }
+        recorded_at: { type: string, readOnly: true, description: 'Hora de creación del registro `H:i` (de `created_at`)', examples: ['15:02'] }
         raw_material: { type: [string, 'null'], description: Materia prima (texto libre), examples: ['Brócoli'] }
         raw_lbs: { type: [number, 'null'], description: Libras materia prima }
         classified_lbs: { type: [number, 'null'], description: Libras clasificadas }

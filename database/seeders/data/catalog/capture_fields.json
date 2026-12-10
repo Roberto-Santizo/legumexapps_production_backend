@@ -30,16 +30,6 @@
         "options": null
     },
     {
-        "key": "recorded_at",
-        "label": "Hora",
-        "data_type": "time",
-        "capture_type": "pallet",
-        "is_system": true,
-        "is_calculated": false,
-        "depends_on": null,
-        "options": null
-    },
-    {
         "key": "boxes",
         "label": "Cajas",
         "data_type": "integer",
@@ -144,16 +134,6 @@
         "key": "lot",
         "label": "Lote (GRN)",
         "data_type": "text",
-        "capture_type": "lot",
-        "is_system": true,
-        "is_calculated": false,
-        "depends_on": null,
-        "options": null
-    },
-    {
-        "key": "recorded_at",
-        "label": "Hora",
-        "data_type": "time",
         "capture_type": "lot",
         "is_system": true,
         "is_calculated": false,

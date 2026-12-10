@@ -17,6 +17,7 @@ class WeeklyPlanTaskProductRecordResource extends JsonResource
         return [
             'id' => $this->id,
             'weekly_plan_task_id' => $this->weekly_plan_task_id,
+            'recorded_at' => $this->created_at->format('H:i'),
             'raw_material' => $this->raw_material,
             'raw_lbs' => $this->roundOrNull($this->raw_lbs),
             'classified_lbs' => $this->roundOrNull($this->classified_lbs),

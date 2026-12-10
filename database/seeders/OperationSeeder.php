@@ -367,7 +367,6 @@ class OperationSeeder extends Seeder
             $values = $this->onlyAssigned([
                 'pallet_number' => $palletNumber,
                 'lot' => $lot,
-                'recorded_at' => $recordedAt->format('H:i:s'),
                 'boxes' => $palletBoxes,
                 'status' => $this->random->getInt(1, 20) === 1 ? 'RECHAZADO' : 'APROBADO',
                 'scale_weight' => round($palletBoxes * $presentation * $this->random->getFloat(0.995, 1.03) + $tare, 2),
@@ -416,7 +415,6 @@ class OperationSeeder extends Seeder
             $values = $this->onlyAssigned([
                 'entry_date' => $operationDate->subDays($this->random->getInt(0, 1))->toDateString(),
                 'lot' => sprintf('EJ%s-%02d', $operationDate->format('ymd'), $index + 1),
-                'recorded_at' => $recordedAt->format('H:i:s'),
                 'intake_lbs' => round($appliedRawLbs * $this->random->getFloat(1, 1.08), 2),
                 'applied_raw_lbs' => round($appliedRawLbs, 2),
                 'trimmed_lbs' => round($trimmedLbs, 2),
