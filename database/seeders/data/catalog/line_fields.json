@@ -26,14 +26,6 @@
     {
         "line_id": 1,
         "capture_type": "pallet",
-        "key": "recorded_at",
-        "is_required": true,
-        "order": 4,
-        "label": null
-    },
-    {
-        "line_id": 1,
-        "capture_type": "pallet",
         "key": "boxes",
         "is_required": true,
         "order": 5,
@@ -114,14 +106,6 @@
     {
         "line_id": 2,
         "capture_type": "pallet",
-        "key": "recorded_at",
-        "is_required": true,
-        "order": 3,
-        "label": null
-    },
-    {
-        "line_id": 2,
-        "capture_type": "pallet",
         "key": "boxes",
         "is_required": true,
         "order": 4,
@@ -181,14 +165,6 @@
         "key": "lot",
         "is_required": true,
         "order": 2,
-        "label": null
-    },
-    {
-        "line_id": 5,
-        "capture_type": "pallet",
-        "key": "recorded_at",
-        "is_required": true,
-        "order": 3,
         "label": null
     },
     {
@@ -258,14 +234,6 @@
     {
         "line_id": 6,
         "capture_type": "pallet",
-        "key": "recorded_at",
-        "is_required": true,
-        "order": 3,
-        "label": null
-    },
-    {
-        "line_id": 6,
-        "capture_type": "pallet",
         "key": "boxes",
         "is_required": true,
         "order": 4,
@@ -325,14 +293,6 @@
         "key": "lot",
         "is_required": true,
         "order": 2,
-        "label": null
-    },
-    {
-        "line_id": 8,
-        "capture_type": "pallet",
-        "key": "recorded_at",
-        "is_required": true,
-        "order": 3,
         "label": null
     },
     {
@@ -397,14 +357,6 @@
         "key": "lot",
         "is_required": true,
         "order": 2,
-        "label": null
-    },
-    {
-        "line_id": 9,
-        "capture_type": "pallet",
-        "key": "recorded_at",
-        "is_required": true,
-        "order": 3,
         "label": null
     },
     {
@@ -469,14 +421,6 @@
         "key": "lot",
         "is_required": true,
         "order": 2,
-        "label": null
-    },
-    {
-        "line_id": 11,
-        "capture_type": "pallet",
-        "key": "recorded_at",
-        "is_required": true,
-        "order": 3,
         "label": null
     },
     {
@@ -589,14 +533,6 @@
         "key": "lot",
         "is_required": true,
         "order": 2,
-        "label": null
-    },
-    {
-        "line_id": 27,
-        "capture_type": "pallet",
-        "key": "recorded_at",
-        "is_required": true,
-        "order": 3,
         "label": null
     },
     {
@@ -818,14 +754,6 @@
     {
         "line_id": 33,
         "capture_type": "pallet",
-        "key": "recorded_at",
-        "is_required": true,
-        "order": 3,
-        "label": null
-    },
-    {
-        "line_id": 33,
-        "capture_type": "pallet",
         "key": "boxes",
         "is_required": true,
         "order": 4,
@@ -885,14 +813,6 @@
         "key": "lot",
         "is_required": true,
         "order": 2,
-        "label": null
-    },
-    {
-        "line_id": 37,
-        "capture_type": "lot",
-        "key": "recorded_at",
-        "is_required": true,
-        "order": 3,
         "label": null
     },
     {
@@ -978,14 +898,6 @@
     {
         "line_id": 38,
         "capture_type": "lot",
-        "key": "recorded_at",
-        "is_required": true,
-        "order": 3,
-        "label": null
-    },
-    {
-        "line_id": 38,
-        "capture_type": "lot",
         "key": "intake_lbs",
         "is_required": true,
         "order": 4,
@@ -1061,14 +973,6 @@
         "key": "lot",
         "is_required": true,
         "order": 2,
-        "label": null
-    },
-    {
-        "line_id": 39,
-        "capture_type": "lot",
-        "key": "recorded_at",
-        "is_required": true,
-        "order": 3,
         "label": null
     },
     {
@@ -1218,14 +1122,6 @@
     {
         "line_id": 53,
         "capture_type": "pallet",
-        "key": "recorded_at",
-        "is_required": true,
-        "order": 3,
-        "label": null
-    },
-    {
-        "line_id": 53,
-        "capture_type": "pallet",
         "key": "boxes",
         "is_required": true,
         "order": 4,
@@ -1285,14 +1181,6 @@
         "key": "lot",
         "is_required": true,
         "order": 2,
-        "label": null
-    },
-    {
-        "line_id": 54,
-        "capture_type": "lot",
-        "key": "recorded_at",
-        "is_required": true,
-        "order": 3,
         "label": null
     },
     {
@@ -1378,14 +1266,6 @@
     {
         "line_id": 55,
         "capture_type": "pallet",
-        "key": "recorded_at",
-        "is_required": true,
-        "order": 3,
-        "label": null
-    },
-    {
-        "line_id": 55,
-        "capture_type": "pallet",
         "key": "boxes",
         "is_required": true,
         "order": 4,
@@ -1458,14 +1338,6 @@
     {
         "line_id": 3,
         "capture_type": "pallet",
-        "key": "recorded_at",
-        "is_required": true,
-        "order": 3,
-        "label": null
-    },
-    {
-        "line_id": 3,
-        "capture_type": "pallet",
         "key": "boxes",
         "is_required": true,
         "order": 4,
@@ -1525,14 +1397,6 @@
         "key": "lot",
         "is_required": true,
         "order": 2,
-        "label": null
-    },
-    {
-        "line_id": 7,
-        "capture_type": "pallet",
-        "key": "recorded_at",
-        "is_required": true,
-        "order": 3,
         "label": null
     },
     {

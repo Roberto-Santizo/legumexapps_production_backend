@@ -169,8 +169,8 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
     }
 
     /**
-     * Columnas de producción: los LineField de la línea en su orden o, si no tiene, los campos de sistema
-     * de su capture_type más observaciones.
+     * Columnas de producción: HORA (created_at de la toma) seguida de los LineField de la línea en su orden o,
+     * si no tiene, los campos de sistema de su capture_type más observaciones.
      *
      * @return array<int, array{label: string, key: string, is_system: bool, data_type: CaptureFieldDataType}>
      */
@@ -182,8 +182,10 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
             return [];
         }
 
+        $timeColumn = ['label' => 'HORA', 'key' => 'created_at', 'is_system' => true, 'data_type' => CaptureFieldDataType::Time];
+
         if ($line->lineFields->isNotEmpty()) {
-            return $line->lineFields
+            return [$timeColumn, ...$line->lineFields
                 ->filter(fn ($lineField): bool => $lineField->captureField !== null)
                 ->map(fn ($lineField): array => [
                     'label' => filled($lineField->label) ? $lineField->label : $lineField->captureField->label,
@@ -192,10 +194,10 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
                     'data_type' => $lineField->captureField->data_type,
                 ])
                 ->values()
-                ->all();
+                ->all()];
         }
 
-        return CaptureField::query()
+        return [$timeColumn, ...CaptureField::query()
             ->where('is_system', true)
             ->where(function ($query) use ($line): void {
                 $query->where('capture_type', $line->capture_type)
@@ -209,7 +211,7 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
                 'is_system' => $captureField->is_system,
                 'data_type' => $captureField->data_type,
             ])
-            ->all();
+            ->all()];
     }
 
     /**

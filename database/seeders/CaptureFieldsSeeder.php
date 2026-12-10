@@ -45,7 +45,6 @@ class CaptureFieldsSeeder extends Seeder
 
             $this->field(CaptureType::Pallet, 'pallet_number', 'Tarima #', CaptureFieldDataType::Integer),
             $this->field(CaptureType::Pallet, 'lot', 'Lote', CaptureFieldDataType::Text),
-            $this->field(CaptureType::Pallet, 'recorded_at', 'Hora', CaptureFieldDataType::Time),
             $this->field(CaptureType::Pallet, 'boxes', 'Cajas', CaptureFieldDataType::Integer),
             $this->field(CaptureType::Pallet, 'liters', 'Litros', CaptureFieldDataType::Number),
             $this->field(CaptureType::Pallet, 'status', 'Estado', CaptureFieldDataType::Select, options: ['APROBADO', 'RECHAZADO']),
@@ -57,7 +56,6 @@ class CaptureFieldsSeeder extends Seeder
 
             $this->field(CaptureType::Lot, 'entry_date', 'Fecha de ingreso', CaptureFieldDataType::Date),
             $this->field(CaptureType::Lot, 'lot', 'Lote (GRN)', CaptureFieldDataType::Text),
-            $this->field(CaptureType::Lot, 'recorded_at', 'Hora', CaptureFieldDataType::Time),
             $this->field(CaptureType::Lot, 'intake_lbs', 'Peso de libras al ingreso', CaptureFieldDataType::Number),
             $this->field(CaptureType::Lot, 'applied_raw_lbs', 'MP aplicada', CaptureFieldDataType::Number),
             $this->field(CaptureType::Lot, 'trimmed_lbs', 'Libras recortadas', CaptureFieldDataType::Number),

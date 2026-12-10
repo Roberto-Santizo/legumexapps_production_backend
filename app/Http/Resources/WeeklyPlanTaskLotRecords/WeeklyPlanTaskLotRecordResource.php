@@ -19,7 +19,7 @@ class WeeklyPlanTaskLotRecordResource extends JsonResource
             'weekly_plan_task_id' => $this->weekly_plan_task_id,
             'entry_date' => $this->entry_date?->format('Y-m-d'),
             'lot' => $this->lot,
-            'recorded_at' => $this->recorded_at ? substr($this->recorded_at, 0, 5) : null,
+            'recorded_at' => $this->created_at->format('H:i'),
             'intake_lbs' => $this->roundOrNull($this->intake_lbs),
             'applied_raw_lbs' => $this->roundOrNull($this->applied_raw_lbs),
             'trimmed_lbs' => $this->roundOrNull($this->trimmed_lbs),

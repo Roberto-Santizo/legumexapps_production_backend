@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
-#[Fillable(['weekly_plan_task_id', 'user_id', 'pallet_number', 'lot', 'recorded_at', 'boxes', 'liters', 'status', 'scale_weight', 'tare', 'net_weight', 'ticket_weight', 'difference', 'observations', 'extra_values'])]
+#[Fillable(['weekly_plan_task_id', 'user_id', 'pallet_number', 'lot', 'boxes', 'liters', 'status', 'scale_weight', 'tare', 'net_weight', 'ticket_weight', 'difference', 'observations', 'extra_values'])]
 class WeeklyPlanTaskPerformanceRecord extends Model
 {
     /**
@@ -14,7 +14,6 @@ class WeeklyPlanTaskPerformanceRecord extends Model
     public const SYSTEM_KEYS = [
         'pallet_number',
         'lot',
-        'recorded_at',
         'boxes',
         'liters',
         'status',
