@@ -18,6 +18,7 @@ class RawMaterialResource extends JsonResource
             'id' => $this->id,
             'code' => $this->code,
             'product_name' => $this->product_name,
+            'is_trimmed' => $this->is_trimmed,
         ];
     }
 }
