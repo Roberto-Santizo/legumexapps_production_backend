@@ -74,6 +74,11 @@ class WeeklyPlanTask extends Model
         return $this->hasMany(WeeklyPlanTaskLotRecord::class);
     }
 
+    public function grnRecords()
+    {
+        return $this->hasMany(WeeklyPlanTaskGrnRecord::class);
+    }
+
     public function productRecords()
     {
         return $this->hasMany(WeeklyPlanTaskProductRecord::class);

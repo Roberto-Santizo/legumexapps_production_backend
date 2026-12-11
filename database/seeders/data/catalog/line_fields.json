@@ -474,15 +474,15 @@
     {
         "line_id": 25,
         "capture_type": "product",
-        "key": "raw_material",
-        "is_required": true,
+        "key": "entry_date",
+        "is_required": false,
         "order": 1,
         "label": null
     },
     {
         "line_id": 25,
         "capture_type": "product",
-        "key": "raw_lbs",
+        "key": "grn",
         "is_required": true,
         "order": 2,
         "label": null
@@ -490,7 +490,7 @@
     {
         "line_id": 25,
         "capture_type": "product",
-        "key": "classified_lbs",
+        "key": "intake_lbs",
         "is_required": true,
         "order": 3,
         "label": null
@@ -498,9 +498,33 @@
     {
         "line_id": 25,
         "capture_type": "product",
-        "key": "trimmed_lbs",
+        "key": "applied_raw_lbs",
         "is_required": true,
         "order": 4,
+        "label": null
+    },
+    {
+        "line_id": 25,
+        "capture_type": "product",
+        "key": "grn_balance",
+        "is_required": false,
+        "order": 5,
+        "label": null
+    },
+    {
+        "line_id": 25,
+        "capture_type": "product",
+        "key": "raw_material_id",
+        "is_required": true,
+        "order": 6,
+        "label": null
+    },
+    {
+        "line_id": 25,
+        "capture_type": "product",
+        "key": "trimmed_lbs",
+        "is_required": true,
+        "order": 7,
         "label": null
     },
     {
@@ -508,7 +532,7 @@
         "capture_type": null,
         "key": "observations",
         "is_required": true,
-        "order": 5,
+        "order": 8,
         "label": null
     },
     {
@@ -516,7 +540,7 @@
         "capture_type": "product",
         "key": "recovery_pct",
         "is_required": false,
-        "order": 6,
+        "order": 9,
         "label": null
     },
     {
@@ -594,15 +618,15 @@
     {
         "line_id": 28,
         "capture_type": "product",
-        "key": "raw_material",
-        "is_required": true,
+        "key": "entry_date",
+        "is_required": false,
         "order": 1,
         "label": null
     },
     {
         "line_id": 28,
         "capture_type": "product",
-        "key": "raw_lbs",
+        "key": "grn",
         "is_required": true,
         "order": 2,
         "label": null
@@ -610,7 +634,7 @@
     {
         "line_id": 28,
         "capture_type": "product",
-        "key": "classified_lbs",
+        "key": "intake_lbs",
         "is_required": true,
         "order": 3,
         "label": null
@@ -618,7 +642,7 @@
     {
         "line_id": 28,
         "capture_type": "product",
-        "key": "trimmed_lbs",
+        "key": "applied_raw_lbs",
         "is_required": true,
         "order": 4,
         "label": null
@@ -626,9 +650,33 @@
     {
         "line_id": 28,
         "capture_type": "product",
-        "key": "recovery_pct",
+        "key": "grn_balance",
         "is_required": false,
         "order": 5,
+        "label": null
+    },
+    {
+        "line_id": 28,
+        "capture_type": "product",
+        "key": "raw_material_id",
+        "is_required": true,
+        "order": 6,
+        "label": null
+    },
+    {
+        "line_id": 28,
+        "capture_type": "product",
+        "key": "trimmed_lbs",
+        "is_required": true,
+        "order": 7,
+        "label": null
+    },
+    {
+        "line_id": 28,
+        "capture_type": "product",
+        "key": "recovery_pct",
+        "is_required": false,
+        "order": 8,
         "label": null
     },
     {
@@ -636,21 +684,21 @@
         "capture_type": null,
         "key": "observations",
         "is_required": true,
-        "order": 6,
+        "order": 9,
         "label": null
     },
     {
         "line_id": 29,
         "capture_type": "product",
-        "key": "raw_material",
-        "is_required": true,
+        "key": "entry_date",
+        "is_required": false,
         "order": 1,
         "label": null
     },
     {
         "line_id": 29,
         "capture_type": "product",
-        "key": "raw_lbs",
+        "key": "grn",
         "is_required": true,
         "order": 2,
         "label": null
@@ -658,7 +706,7 @@
     {
         "line_id": 29,
         "capture_type": "product",
-        "key": "classified_lbs",
+        "key": "intake_lbs",
         "is_required": true,
         "order": 3,
         "label": null
@@ -666,7 +714,7 @@
     {
         "line_id": 29,
         "capture_type": "product",
-        "key": "trimmed_lbs",
+        "key": "applied_raw_lbs",
         "is_required": true,
         "order": 4,
         "label": null
@@ -674,9 +722,33 @@
     {
         "line_id": 29,
         "capture_type": "product",
-        "key": "recovery_pct",
+        "key": "grn_balance",
         "is_required": false,
         "order": 5,
+        "label": null
+    },
+    {
+        "line_id": 29,
+        "capture_type": "product",
+        "key": "raw_material_id",
+        "is_required": true,
+        "order": 6,
+        "label": null
+    },
+    {
+        "line_id": 29,
+        "capture_type": "product",
+        "key": "trimmed_lbs",
+        "is_required": true,
+        "order": 7,
+        "label": null
+    },
+    {
+        "line_id": 29,
+        "capture_type": "product",
+        "key": "recovery_pct",
+        "is_required": false,
+        "order": 8,
         "label": null
     },
     {
@@ -684,13 +756,13 @@
         "capture_type": null,
         "key": "observations",
         "is_required": true,
-        "order": 6,
+        "order": 9,
         "label": null
     },
     {
         "line_id": 30,
         "capture_type": "product",
-        "key": "raw_material",
+        "key": "entry_date",
         "is_required": false,
         "order": 1,
         "label": null
@@ -698,7 +770,7 @@
     {
         "line_id": 30,
         "capture_type": "product",
-        "key": "raw_lbs",
+        "key": "grn",
         "is_required": false,
         "order": 2,
         "label": null
@@ -706,7 +778,7 @@
     {
         "line_id": 30,
         "capture_type": "product",
-        "key": "classified_lbs",
+        "key": "intake_lbs",
         "is_required": false,
         "order": 3,
         "label": null
@@ -714,7 +786,7 @@
     {
         "line_id": 30,
         "capture_type": "product",
-        "key": "trimmed_lbs",
+        "key": "applied_raw_lbs",
         "is_required": false,
         "order": 4,
         "label": null
@@ -722,9 +794,33 @@
     {
         "line_id": 30,
         "capture_type": "product",
-        "key": "recovery_pct",
+        "key": "grn_balance",
         "is_required": false,
         "order": 5,
+        "label": null
+    },
+    {
+        "line_id": 30,
+        "capture_type": "product",
+        "key": "raw_material_id",
+        "is_required": true,
+        "order": 6,
+        "label": null
+    },
+    {
+        "line_id": 30,
+        "capture_type": "product",
+        "key": "trimmed_lbs",
+        "is_required": false,
+        "order": 7,
+        "label": null
+    },
+    {
+        "line_id": 30,
+        "capture_type": "product",
+        "key": "recovery_pct",
+        "is_required": false,
+        "order": 8,
         "label": null
     },
     {
@@ -732,7 +828,7 @@
         "capture_type": null,
         "key": "observations",
         "is_required": false,
-        "order": 6,
+        "order": 9,
         "label": null
     },
     {
@@ -1042,15 +1138,15 @@
     {
         "line_id": 50,
         "capture_type": "product",
-        "key": "raw_material",
-        "is_required": true,
+        "key": "entry_date",
+        "is_required": false,
         "order": 1,
         "label": null
     },
     {
         "line_id": 50,
         "capture_type": "product",
-        "key": "raw_lbs",
+        "key": "grn",
         "is_required": true,
         "order": 2,
         "label": null
@@ -1058,9 +1154,41 @@
     {
         "line_id": 50,
         "capture_type": "product",
-        "key": "trimmed_lbs",
+        "key": "intake_lbs",
+        "is_required": true,
+        "order": 3,
+        "label": null
+    },
+    {
+        "line_id": 50,
+        "capture_type": "product",
+        "key": "applied_raw_lbs",
         "is_required": true,
         "order": 4,
+        "label": null
+    },
+    {
+        "line_id": 50,
+        "capture_type": "product",
+        "key": "grn_balance",
+        "is_required": false,
+        "order": 5,
+        "label": null
+    },
+    {
+        "line_id": 50,
+        "capture_type": "product",
+        "key": "raw_material_id",
+        "is_required": true,
+        "order": 6,
+        "label": null
+    },
+    {
+        "line_id": 50,
+        "capture_type": "product",
+        "key": "trimmed_lbs",
+        "is_required": true,
+        "order": 7,
         "label": null
     },
     {
@@ -1068,7 +1196,7 @@
         "capture_type": "product",
         "key": "rejected_lbs",
         "is_required": false,
-        "order": 5,
+        "order": 8,
         "label": null
     },
     {
@@ -1076,7 +1204,7 @@
         "capture_type": "product",
         "key": "packed_lbs",
         "is_required": false,
-        "order": 6,
+        "order": 9,
         "label": null
     },
     {
@@ -1084,7 +1212,7 @@
         "capture_type": "product",
         "key": "recovery_pct",
         "is_required": false,
-        "order": 7,
+        "order": 10,
         "label": null
     },
     {
@@ -1092,7 +1220,7 @@
         "capture_type": "product",
         "key": "rejection_pct",
         "is_required": false,
-        "order": 8,
+        "order": 11,
         "label": null
     },
     {
@@ -1100,7 +1228,7 @@
         "capture_type": null,
         "key": "observations",
         "is_required": false,
-        "order": 9,
+        "order": 12,
         "label": null
     },
     {

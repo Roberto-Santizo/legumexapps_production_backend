@@ -220,8 +220,18 @@
         "options": null
     },
     {
-        "key": "raw_material",
-        "label": "Materia prima",
+        "key": "entry_date",
+        "label": "Fecha de ingreso",
+        "data_type": "date",
+        "capture_type": "product",
+        "is_system": true,
+        "is_calculated": false,
+        "depends_on": null,
+        "options": null
+    },
+    {
+        "key": "grn",
+        "label": "GRN",
         "data_type": "text",
         "capture_type": "product",
         "is_system": true,
@@ -230,8 +240,8 @@
         "options": null
     },
     {
-        "key": "raw_lbs",
-        "label": "Libras materia prima",
+        "key": "intake_lbs",
+        "label": "Peso en libras al ingreso",
         "data_type": "number",
         "capture_type": "product",
         "is_system": true,
@@ -240,9 +250,32 @@
         "options": null
     },
     {
-        "key": "classified_lbs",
-        "label": "Libras clasificadas",
+        "key": "applied_raw_lbs",
+        "label": "MP aplicada",
         "data_type": "number",
+        "capture_type": "product",
+        "is_system": true,
+        "is_calculated": false,
+        "depends_on": null,
+        "options": null
+    },
+    {
+        "key": "grn_balance",
+        "label": "Saldo",
+        "data_type": "number",
+        "capture_type": "product",
+        "is_system": true,
+        "is_calculated": true,
+        "depends_on": [
+            "intake_lbs",
+            "applied_raw_lbs"
+        ],
+        "options": null
+    },
+    {
+        "key": "raw_material_id",
+        "label": "Materia prima",
+        "data_type": "integer",
         "capture_type": "product",
         "is_system": true,
         "is_calculated": false,
@@ -288,7 +321,7 @@
         "is_calculated": true,
         "depends_on": [
             "trimmed_lbs",
-            "raw_lbs"
+            "applied_raw_lbs"
         ],
         "options": null
     },
@@ -301,7 +334,7 @@
         "is_calculated": true,
         "depends_on": [
             "rejected_lbs",
-            "raw_lbs"
+            "applied_raw_lbs"
         ],
         "options": null
     },
