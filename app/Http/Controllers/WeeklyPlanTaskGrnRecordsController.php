@@ -6,6 +6,7 @@ use App\Helpers\ResponseHandler;
 use App\Http\Requests\WeeklyPlanTaskGrnRecords\CreateWeeklyPlanTaskGrnRecordRequest;
 use App\Http\Requests\WeeklyPlanTaskGrnRecords\UpdateWeeklyPlanTaskGrnRecordRequest;
 use App\Http\Resources\WeeklyPlanTaskGrnRecords\WeeklyPlanTaskGrnRecordResource;
+use App\Http\Resources\WeeklyPlanTaskGrnRecords\WeeklyPlanTaskProductSummaryResource;
 use App\Interfaces\WeeklyPlanTaskGrnRecords\WeeklyPlanTaskGrnRecordsServiceInterface;
 use Illuminate\Http\Request;
 
@@ -78,6 +79,20 @@ class WeeklyPlanTaskGrnRecordsController extends Controller
             $service->deleteWeeklyPlanTaskGrnRecordById($id);
 
             return ResponseHandler::success(null, 'Registro GRN Eliminado Correctamente', 200);
+        } catch (\Throwable $th) {
+            return ResponseHandler::error($th);
+        }
+    }
+
+    /**
+     * TOTAL row of the GRN table and production by raw material of a product task.
+     */
+    public function productSummary(string $id, WeeklyPlanTaskGrnRecordsServiceInterface $service)
+    {
+        try {
+            $summary = $service->getWeeklyPlanTaskProductSummary($id);
+
+            return ResponseHandler::success(new WeeklyPlanTaskProductSummaryResource($summary), 'Resumen de Producción Obtenido Correctamente', 200);
         } catch (\Throwable $th) {
             return ResponseHandler::error($th);
         }

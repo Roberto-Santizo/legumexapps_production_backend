@@ -3,6 +3,7 @@
 namespace App\Services\WeeklyPlanTaskGrnRecords;
 
 use App\Calculators\ProductCalculator;
+use App\Calculators\ProductSummaryCalculator;
 use App\Enums\CaptureType;
 use App\Errors\BadRequestError;
 use App\Errors\NotFoundError;
@@ -25,6 +26,7 @@ class WeeklyPlanTaskGrnRecordsService implements WeeklyPlanTaskGrnRecordsService
     public function __construct(
         private WeeklyPlanTasksServiceInterface $weeklyPlanTasksService,
         private ProductCalculator $productCalculator,
+        private ProductSummaryCalculator $productSummaryCalculator,
     ) {}
 
     #[Override]
@@ -131,6 +133,24 @@ class WeeklyPlanTaskGrnRecordsService implements WeeklyPlanTaskGrnRecordsService
         });
 
         $grnRecord->update($this->productCalculator->aggregateGrn($products->all(), $appliedRawLbs));
+    }
+
+    #[Override]
+    public function getWeeklyPlanTaskProductSummary(string $id): array
+    {
+        $task = $this->weeklyPlanTasksService->getWeeklyPlanTaskById($id);
+        $task->loadMissing('performance.line');
+
+        if ($task->performance?->line?->capture_type !== CaptureType::Product) {
+            throw new BadRequestError('La línea de la tarea no captura por producto');
+        }
+
+        $grnRecords = $task->grnRecords()
+            ->with('products.rawMaterial')
+            ->orderBy('created_at')
+            ->get();
+
+        return $this->productSummaryCalculator->summarize($grnRecords);
     }
 
     /**
