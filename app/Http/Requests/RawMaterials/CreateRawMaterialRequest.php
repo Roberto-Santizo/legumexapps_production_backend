@@ -25,6 +25,7 @@ class CreateRawMaterialRequest extends FormRequest
         return [
             'code' => ['required', 'string', 'unique:raw_materials,code'],
             'product_name' => ['required', 'string'],
+            'is_trimmed' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -37,6 +38,8 @@ class CreateRawMaterialRequest extends FormRequest
 
             'product_name.required' => 'El nombre del producto es obligatorio.',
             'product_name.string' => 'El nombre del producto debe ser una cadena de texto.',
+
+            'is_trimmed.boolean' => 'El campo recortado debe ser verdadero o falso.',
         ];
     }
 }

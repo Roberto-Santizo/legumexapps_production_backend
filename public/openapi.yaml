@@ -1709,6 +1709,7 @@ paths:
         - $ref: '#/components/parameters/Page'
         - { name: code, in: query, schema: { type: string }, description: Filtro parcial por código }
         - { name: product_name, in: query, schema: { type: string }, description: Filtro parcial por nombre }
+        - { name: is_trimmed, in: query, schema: { type: boolean }, description: 'Filtra por materias primas recortadas (`1`/`true`) o no recortadas (`0`/`false`). Sin enviar, lista todas.' }
       responses:
         '200':
           description: Materias Primas Obtenidas Correctamente
@@ -4616,12 +4617,14 @@ components:
         id: { type: integer }
         code: { type: string }
         product_name: { type: string }
+        is_trimmed: { type: boolean }
     RawMaterialInput:
       type: object
       required: [code, product_name]
       properties:
         code: { type: string, description: Único }
         product_name: { type: string }
+        is_trimmed: { type: boolean, default: false }
 
     # ── Bodega ──
     PackingMaterialTransaction:

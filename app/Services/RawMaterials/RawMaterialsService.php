@@ -35,6 +35,10 @@ class RawMaterialsService implements RawMaterialsServiceInterface
             $query->where('product_name', 'LIKE', '%'.$request->query('product_name').'%');
         }
 
+        if ($request->has('is_trimmed')) {
+            $query->where('is_trimmed', $request->boolean('is_trimmed'));
+        }
+
         if ($limit) {
             return $query->paginate($limit);
         }
