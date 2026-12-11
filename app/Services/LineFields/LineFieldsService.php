@@ -28,7 +28,8 @@ class LineFieldsService implements LineFieldsServiceInterface
             ->with('captureField')
             ->orderBy('order')
             ->orderBy('id')
-            ->get();
+            ->get()
+            ->each->setRelation('line', $line);
     }
 
     /**

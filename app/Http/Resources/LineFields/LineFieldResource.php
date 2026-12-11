@@ -2,6 +2,8 @@
 
 namespace App\Http\Resources\LineFields;
 
+use App\Enums\CaptureType;
+use App\Models\WeeklyPlanTaskGrnRecord;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -29,6 +31,9 @@ class LineFieldResource extends JsonResource
             'options' => $this->captureField->options,
             'is_required' => $this->is_required,
             'order' => $this->order,
+            'level' => $this->line?->capture_type === CaptureType::Product
+                ? WeeklyPlanTaskGrnRecord::captureLevel($this->captureField->key)
+                : null,
         ];
     }
 }

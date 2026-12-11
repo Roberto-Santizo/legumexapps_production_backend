@@ -453,6 +453,10 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
             throw new BadRequestError('La línea no tiene campos de captura configurados');
         }
 
+        if ($captureType === CaptureType::Product && ! $lineFields->contains(fn ($lineField) => $lineField->captureField->key === 'raw_material_id')) {
+            throw new BadRequestError('La línea no tiene configurada la materia prima');
+        }
+
         return $lineFields;
     }
 

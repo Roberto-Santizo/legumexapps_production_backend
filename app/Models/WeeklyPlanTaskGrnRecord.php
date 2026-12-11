@@ -20,9 +20,21 @@ class WeeklyPlanTaskGrnRecord extends Model
         'observations',
     ];
 
+    public const LEVEL_HEADER = 'header';
+
+    public const LEVEL_ITEM = 'item';
+
     protected $casts = [
         'entry_date' => 'date',
     ];
+
+    /**
+     * Level of a capture field key in a product line: header (GRN) or item (product, custom fields included).
+     */
+    public static function captureLevel(string $key): string
+    {
+        return in_array($key, self::SYSTEM_KEYS, true) ? self::LEVEL_HEADER : self::LEVEL_ITEM;
+    }
 
     public function task()
     {
