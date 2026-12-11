@@ -3,6 +3,7 @@
 use App\Http\Controllers\PackingMaterialTransactionsController;
 use App\Http\Controllers\WeeklyPlanTaskAssistantController;
 use App\Http\Controllers\WeeklyPlanTaskEmployeesController;
+use App\Http\Controllers\WeeklyPlanTaskGrnRecordsController;
 use App\Http\Controllers\WeeklyPlanTaskLotRecordsController;
 use App\Http\Controllers\WeeklyPlanTaskObservationsController;
 use App\Http\Controllers\WeeklyPlanTaskPerformanceRecordsController;
@@ -30,6 +31,13 @@ Route::middleware('jwt.auth')->group(function () {
         ->only(['index', 'show'])->middleware('permission:weekly-plan-tasks.view');
     Route::apiResource('/weekly-plan-task-lot-records', WeeklyPlanTaskLotRecordsController::class)
         ->parameters(['weekly-plan-task-lot-records' => 'id'])
+        ->except(['index', 'show'])->middleware('permission:weekly-plan-tasks.execute');
+
+    Route::apiResource('/weekly-plan-task-grn-records', WeeklyPlanTaskGrnRecordsController::class)
+        ->parameters(['weekly-plan-task-grn-records' => 'id'])
+        ->only(['index', 'show'])->middleware('permission:weekly-plan-tasks.view');
+    Route::apiResource('/weekly-plan-task-grn-records', WeeklyPlanTaskGrnRecordsController::class)
+        ->parameters(['weekly-plan-task-grn-records' => 'id'])
         ->except(['index', 'show'])->middleware('permission:weekly-plan-tasks.execute');
 
     Route::apiResource('/weekly-plan-task-product-records', WeeklyPlanTaskProductRecordsController::class)
