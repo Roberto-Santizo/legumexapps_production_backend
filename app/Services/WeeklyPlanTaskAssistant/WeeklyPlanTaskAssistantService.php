@@ -13,6 +13,7 @@ use App\Models\AssistantAudioSummary;
 use App\Models\LineField;
 use App\Models\User;
 use App\Models\WeeklyPlanTask;
+use App\Models\WeeklyPlanTaskGrnRecord;
 use App\Models\WeeklyPlanTaskLotRecord;
 use App\Models\WeeklyPlanTaskPerformanceRecord;
 use App\Models\WeeklyPlanTaskProductRecord;
@@ -284,7 +285,7 @@ class WeeklyPlanTaskAssistantService implements WeeklyPlanTaskAssistantServiceIn
     }
 
     /**
-     * Capture records of the given family for the given tasks.
+     * Capture records of the given family for the given tasks; GRN records with their products for the product family.
      *
      * @param  Collection<int, WeeklyPlanTask>  $tasks
      * @return Collection<int, Model>
@@ -293,6 +294,15 @@ class WeeklyPlanTaskAssistantService implements WeeklyPlanTaskAssistantServiceIn
     {
         if ($tasks->isEmpty()) {
             return collect();
+        }
+
+        if ($captureType === CaptureType::Product) {
+            return WeeklyPlanTaskGrnRecord::query()
+                ->with('products.rawMaterial')
+                ->whereIn('weekly_plan_task_id', $tasks->pluck('id')->all())
+                ->orderBy('created_at')
+                ->orderBy('id')
+                ->get();
         }
 
         return $this->captureRecordsQuery($captureType, $tasks->pluck('id')->all())->get();
@@ -313,7 +323,7 @@ class WeeklyPlanTaskAssistantService implements WeeklyPlanTaskAssistantServiceIn
         };
 
         return $model::query()
-            ->with('user')
+            ->with($captureType === CaptureType::Product ? ['user', 'rawMaterial'] : 'user')
             ->whereIn('weekly_plan_task_id', $taskIds)
             ->orderBy('created_at')
             ->orderBy('id');

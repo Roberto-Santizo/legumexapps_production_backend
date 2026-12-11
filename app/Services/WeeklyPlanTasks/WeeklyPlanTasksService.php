@@ -485,6 +485,10 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
             $task->load([$captureType->recordsRelation() => fn ($query) => $query->orderBy('id')]);
         }
 
+        if ($captureType === CaptureType::Product) {
+            $task->grnRecords->load(['products' => fn ($query) => $query->orderBy('id'), 'products.rawMaterial']);
+        }
+
         return $task;
     }
 
