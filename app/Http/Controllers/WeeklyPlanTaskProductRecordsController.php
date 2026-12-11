@@ -34,7 +34,7 @@ class WeeklyPlanTaskProductRecordsController extends Controller
             $data = $request->validated();
             $record = $service->createWeeklyPlanTaskProductRecord($data);
 
-            return ResponseHandler::success(new WeeklyPlanTaskProductRecordResource($record->load('user')), 'Registro de Producto Creado Correctamente', 201);
+            return ResponseHandler::success(new WeeklyPlanTaskProductRecordResource($record->load(['user', 'rawMaterial'])), 'Registro de Producto Creado Correctamente', 201);
         } catch (\Throwable $th) {
             return ResponseHandler::error($th);
         }

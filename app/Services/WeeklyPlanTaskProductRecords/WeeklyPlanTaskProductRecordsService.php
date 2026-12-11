@@ -6,19 +6,23 @@ use App\Calculators\ProductCalculator;
 use App\Enums\CaptureType;
 use App\Errors\BadRequestError;
 use App\Errors\NotFoundError;
+use App\Interfaces\WeeklyPlanTaskGrnRecords\WeeklyPlanTaskGrnRecordsServiceInterface;
 use App\Interfaces\WeeklyPlanTaskProductRecords\WeeklyPlanTaskProductRecordsServiceInterface;
 use App\Interfaces\WeeklyPlanTasks\WeeklyPlanTasksServiceInterface;
 use App\Models\LineField;
 use App\Models\WeeklyPlanTask;
+use App\Models\WeeklyPlanTaskGrnRecord;
 use App\Models\WeeklyPlanTaskProductRecord;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Override;
 
 class WeeklyPlanTaskProductRecordsService implements WeeklyPlanTaskProductRecordsServiceInterface
 {
     public function __construct(
+        private WeeklyPlanTaskGrnRecordsServiceInterface $weeklyPlanTaskGrnRecordsService,
         private WeeklyPlanTasksServiceInterface $weeklyPlanTasksService,
         private ProductCalculator $productCalculator,
     ) {}
@@ -26,14 +30,14 @@ class WeeklyPlanTaskProductRecordsService implements WeeklyPlanTaskProductRecord
     #[Override]
     public function getWeeklyPlanTaskProductRecords(Request $request)
     {
-        $weeklyPlanTaskId = $request->query('weeklyPlanTaskId');
+        $weeklyPlanTaskGrnRecordId = $request->query('weeklyPlanTaskGrnRecordId');
 
-        if (! $weeklyPlanTaskId) {
-            throw new BadRequestError('El id de la tarea del plan semanal es obligatorio');
+        if (! $weeklyPlanTaskGrnRecordId) {
+            throw new BadRequestError('El id del registro GRN es obligatorio');
         }
 
-        return WeeklyPlanTaskProductRecord::with('user')
-            ->where('weekly_plan_task_id', $weeklyPlanTaskId)
+        return WeeklyPlanTaskProductRecord::with(['user', 'rawMaterial'])
+            ->where('weekly_plan_task_grn_record_id', $weeklyPlanTaskGrnRecordId)
             ->orderBy('created_at')
             ->get();
     }
@@ -41,58 +45,71 @@ class WeeklyPlanTaskProductRecordsService implements WeeklyPlanTaskProductRecord
     #[Override]
     public function createWeeklyPlanTaskProductRecord(array $data)
     {
-        $task = $this->weeklyPlanTasksService->getWeeklyPlanTaskById($data['weekly_plan_task_id']);
+        $grnRecord = $this->weeklyPlanTaskGrnRecordsService->getWeeklyPlanTaskGrnRecordById($data['weekly_plan_task_grn_record_id']);
+        $task = $grnRecord->task;
         $this->ensureTaskInProgress($task);
         $lineFields = $this->weeklyPlanTasksService->getCaptureLineFields($task, CaptureType::Product);
 
         $columns = Arr::only($data['values'], WeeklyPlanTaskProductRecord::SYSTEM_KEYS);
         $extraValues = Arr::except($data['values'], WeeklyPlanTaskProductRecord::SYSTEM_KEYS);
-        $this->ensureWeightsAreConsistent($columns);
+        $this->ensureProductIsValid($grnRecord, $columns);
 
-        return WeeklyPlanTaskProductRecord::create([
-            ...$columns,
-            ...$this->calculate($lineFields, $columns),
-            'weekly_plan_task_id' => $task->id,
-            'user_id' => auth()->user()->id,
-            'extra_values' => $extraValues ?: null,
-        ]);
+        return DB::transaction(function () use ($grnRecord, $task, $lineFields, $columns, $extraValues) {
+            $product = WeeklyPlanTaskProductRecord::create([
+                ...$columns,
+                ...$this->calculate($lineFields, $columns, $grnRecord),
+                'weekly_plan_task_grn_record_id' => $grnRecord->id,
+                'weekly_plan_task_id' => $task->id,
+                'user_id' => auth()->user()->id,
+                'extra_values' => $extraValues ?: null,
+            ]);
+
+            $this->weeklyPlanTaskGrnRecordsService->recalculateGrnRecord($grnRecord);
+
+            return $product;
+        });
     }
 
     #[Override]
     public function getWeeklyPlanTaskProductRecordById(string $id)
     {
-        $record = WeeklyPlanTaskProductRecord::with('user')->find($id);
+        $product = WeeklyPlanTaskProductRecord::with(['user', 'rawMaterial'])->find($id);
 
-        if (! $record) {
+        if (! $product) {
             throw new NotFoundError('El registro de producto no existe');
         }
 
-        return $record;
+        return $product;
     }
 
     #[Override]
     public function updateWeeklyPlanTaskProductRecordById(array $data, string $id)
     {
-        $record = $this->getWeeklyPlanTaskProductRecordById($id);
-        $task = $record->task;
+        $product = $this->getWeeklyPlanTaskProductRecordById($id);
+        $grnRecord = $product->grnRecord;
+        $task = $product->task;
         $this->ensureTaskInProgress($task);
         $lineFields = $this->weeklyPlanTasksService->getCaptureLineFields($task, CaptureType::Product);
 
         $columns = [
-            ...$record->only(WeeklyPlanTaskProductRecord::SYSTEM_KEYS),
+            ...$product->only(WeeklyPlanTaskProductRecord::SYSTEM_KEYS),
             ...Arr::only($data['values'], WeeklyPlanTaskProductRecord::SYSTEM_KEYS),
         ];
         $extraValues = [
-            ...($record->extra_values ?? []),
+            ...($product->extra_values ?? []),
             ...Arr::except($data['values'], WeeklyPlanTaskProductRecord::SYSTEM_KEYS),
         ];
-        $this->ensureWeightsAreConsistent($columns);
+        $this->ensureProductIsValid($grnRecord, $columns, $product->id);
 
-        $record->update([
-            ...$columns,
-            ...$this->calculate($lineFields, $columns),
-            'extra_values' => $extraValues ?: null,
-        ]);
+        DB::transaction(function () use ($product, $grnRecord, $lineFields, $columns, $extraValues) {
+            $product->update([
+                ...$columns,
+                ...$this->calculate($lineFields, $columns, $grnRecord),
+                'extra_values' => $extraValues ?: null,
+            ]);
+
+            $this->weeklyPlanTaskGrnRecordsService->recalculateGrnRecord($grnRecord);
+        });
 
         return true;
     }
@@ -100,47 +117,60 @@ class WeeklyPlanTaskProductRecordsService implements WeeklyPlanTaskProductRecord
     #[Override]
     public function deleteWeeklyPlanTaskProductRecordById(string $id)
     {
-        $record = $this->getWeeklyPlanTaskProductRecordById($id);
-        $this->ensureTaskInProgress($record->task);
+        $product = $this->getWeeklyPlanTaskProductRecordById($id);
+        $grnRecord = $product->grnRecord;
+        $this->ensureTaskInProgress($product->task);
 
-        $record->delete();
+        DB::transaction(function () use ($product, $grnRecord) {
+            $product->delete();
+
+            $this->weeklyPlanTaskGrnRecordsService->recalculateGrnRecord($grnRecord);
+        });
 
         return true;
     }
 
     /**
-     * Product records can only be registered, modified or deleted while the task is in progress.
+     * Products can only be registered, modified or deleted while the task is in progress.
      */
     private function ensureTaskInProgress(WeeklyPlanTask $task): void
     {
-        if ($task->status != 4) {
+        if ($task->status != WeeklyPlanTask::STATUS_IN_PROGRESS) {
             throw new BadRequestError('Solo se pueden registrar productos en una tarea en progreso');
         }
     }
 
     /**
-     * The classified pounds and the trimmed plus rejected pounds can not exceed the raw material,
-     * and the packed pounds can not exceed the trimmed pounds.
+     * A raw material is registered once per GRN, the trimmed plus rejected pounds of all the products of the GRN can not
+     * exceed its applied raw material, and the packed pounds can not exceed the trimmed pounds.
      *
-     * @param  array<string, mixed>  $columns
+     * @param  array<string, mixed>  $columns  system columns of the new or edited product
      */
-    private function ensureWeightsAreConsistent(array $columns): void
+    private function ensureProductIsValid(WeeklyPlanTaskGrnRecord $grnRecord, array $columns, ?int $ignoredProductId = null): void
     {
-        $rawLbs = $columns['raw_lbs'] ?? null;
-        $classifiedLbs = $columns['classified_lbs'] ?? null;
+        $otherProducts = $grnRecord->products()
+            ->when($ignoredProductId, fn ($query) => $query->whereKeyNot($ignoredProductId))
+            ->get();
+
+        $rawMaterialId = $columns['raw_material_id'] ?? null;
+
+        if ($rawMaterialId !== null && $otherProducts->contains('raw_material_id', (int) $rawMaterialId)) {
+            throw new BadRequestError('La materia prima ya está registrada en este GRN');
+        }
+
+        $appliedRawLbs = $grnRecord->applied_raw_lbs;
+
+        if ($appliedRawLbs !== null) {
+            $processedLbs = (float) ($columns['trimmed_lbs'] ?? 0) + (float) ($columns['rejected_lbs'] ?? 0)
+                + (float) $otherProducts->sum(fn (WeeklyPlanTaskProductRecord $product) => (float) $product->trimmed_lbs + (float) $product->rejected_lbs);
+
+            if ($processedLbs > (float) $appliedRawLbs) {
+                throw new BadRequestError('Las libras recortadas y el rechazo de los productos no pueden superar la MP aplicada');
+            }
+        }
+
         $trimmedLbs = $columns['trimmed_lbs'] ?? null;
-        $rejectedLbs = $columns['rejected_lbs'] ?? null;
         $packedLbs = $columns['packed_lbs'] ?? null;
-
-        if ($classifiedLbs !== null && $rawLbs !== null && (float) $classifiedLbs > (float) $rawLbs) {
-            throw new BadRequestError('Las libras clasificadas no pueden superar las libras de materia prima');
-        }
-
-        $hasProcessedLbs = $trimmedLbs !== null || $rejectedLbs !== null;
-
-        if ($rawLbs !== null && $hasProcessedLbs && (float) $trimmedLbs + (float) $rejectedLbs > (float) $rawLbs) {
-            throw new BadRequestError('Las libras recortadas y el rechazo no pueden superar las libras de materia prima');
-        }
 
         if ($packedLbs !== null && $trimmedLbs !== null && (float) $packedLbs > (float) $trimmedLbs) {
             throw new BadRequestError('Lo empacado no puede superar las libras recortadas');
@@ -148,16 +178,16 @@ class WeeklyPlanTaskProductRecordsService implements WeeklyPlanTaskProductRecord
     }
 
     /**
-     * Resolve the calculated fields with the current configuration of the line.
+     * Resolve the percentages of the product against the applied raw material of its GRN.
      *
      * @param  Collection<int, LineField>  $lineFields
      * @param  array<string, mixed>  $columns
      * @return array{recovery_pct: ?float, rejection_pct: ?float}
      */
-    private function calculate(Collection $lineFields, array $columns): array
+    private function calculate(Collection $lineFields, array $columns, WeeklyPlanTaskGrnRecord $grnRecord): array
     {
         $assignedKeys = $lineFields->map(fn (LineField $lineField) => $lineField->captureField->key)->all();
 
-        return $this->productCalculator->calculate($columns, $assignedKeys);
+        return $this->productCalculator->calculateProduct($columns, $grnRecord->applied_raw_lbs, $assignedKeys);
     }
 }

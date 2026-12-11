@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests\WeeklyPlanTaskProductRecords;
 
-use App\Enums\CaptureType;
 use App\Http\Requests\Shared\CaptureValueRules;
+use App\Models\WeeklyPlanTaskGrnRecord;
 use App\Models\WeeklyPlanTaskProductRecord;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -57,7 +57,7 @@ class UpdateWeeklyPlanTaskProductRecordRequest extends FormRequest
     }
 
     /**
-     * Rules of the fields assigned to the record task line, see CaptureValueRules::forTask.
+     * Rules of the product level fields assigned to the record task line, see CaptureValueRules::forProductTask.
      *
      * @return array{rules: array<string, array<mixed>>, attributes: array<string, string>}
      */
@@ -66,7 +66,7 @@ class UpdateWeeklyPlanTaskProductRecordRequest extends FormRequest
         if ($this->captureValueRules === null) {
             $recordId = $this->route('id');
             $record = is_numeric($recordId) ? WeeklyPlanTaskProductRecord::with('task.performance.line.lineFields.captureField')->find($recordId) : null;
-            $this->captureValueRules = CaptureValueRules::forTask($record?->task, CaptureType::Product, true);
+            $this->captureValueRules = CaptureValueRules::forProductTask($record?->task, WeeklyPlanTaskGrnRecord::LEVEL_ITEM, true);
         }
 
         return $this->captureValueRules;
