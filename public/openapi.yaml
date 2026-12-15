@@ -63,6 +63,8 @@ tags:
   - name: PackingMaterialTransactionItems
   - name: Timeouts
     description: Tiempos muertos.
+  - name: Recipients
+    description: Recipientes (nombre y peso).
   - name: DraftWeeklyPlans
   - name: DraftWeeklyPlanTasks
   - name: WeeklyPlans
@@ -2099,6 +2101,106 @@ paths:
         '200': { $ref: '#/components/responses/TrueData' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
+  # ───────────────────────────── RECIPIENTS ─────────────────────────────
+  /recipients:
+    get:
+      tags: [Recipients]
+      summary: Listar recipientes
+      description: Requiere `recipients.view`.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Page'
+        - { name: name, in: query, schema: { type: string }, description: Filtro parcial por nombre }
+      responses:
+        '200':
+          description: Recipientes Obtenidos Correctamente
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - allOf:
+                      - $ref: '#/components/schemas/Envelope'
+                      - properties:
+                          data: { type: array, items: { $ref: '#/components/schemas/Recipient' } }
+                  - allOf:
+                      - $ref: '#/components/schemas/PaginatedEnvelope'
+                      - properties:
+                          data: { type: array, items: { $ref: '#/components/schemas/Recipient' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/ServerError' }
+    post:
+      tags: [Recipients]
+      summary: Crear recipiente
+      description: Requiere `recipients.manage`. `created_by` se asigna automáticamente con el usuario autenticado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecipientInput' }
+      responses:
+        '201':
+          description: Recipiente Creado Correctamente
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      data: { $ref: '#/components/schemas/Recipient' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
+  /recipients/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Recipients]
+      summary: Obtener recipiente
+      description: Requiere `recipients.view`.
+      responses:
+        '200':
+          description: Recipiente Obtenido Correctamente
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      data: { $ref: '#/components/schemas/Recipient' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+    put:
+      tags: [Recipients]
+      summary: Actualizar recipiente
+      description: Requiere `recipients.manage`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecipientInput' }
+      responses:
+        '200': { $ref: '#/components/responses/TrueData' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '500': { $ref: '#/components/responses/ServerError' }
+    delete:
+      tags: [Recipients]
+      summary: Eliminar recipiente
+      description: Requiere `recipients.manage`.
+      responses:
+        '200': { $ref: '#/components/responses/TrueData' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/ServerError' }
 
@@ -4699,6 +4801,20 @@ components:
       properties:
         id: { type: integer }
         name: { type: string }
+    Recipient:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        weight: { type: number, format: float, example: 1.25 }
+        createdBy: { type: string, nullable: true, description: Nombre del usuario que creó el registro (omitido en la respuesta de creación) }
+        createdAt: { type: string, example: '2026-12-15 10:30:00' }
+    RecipientInput:
+      type: object
+      required: [name, weight]
+      properties:
+        name: { type: string, maxLength: 255, description: Único }
+        weight: { type: number, minimum: 0, maximum: 999999.99 }
     Sku:
       type: object
       properties:

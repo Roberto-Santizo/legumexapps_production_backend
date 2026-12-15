@@ -97,6 +97,8 @@ class PermissionSeeder extends Seeder
             'packing-materials.manage',
             'raw-materials.view',
             'raw-materials.manage',
+            'recipients.view',
+            'recipients.manage',
             'packing-material-transactions.view',
             'packing-material-transactions.manage',
 
