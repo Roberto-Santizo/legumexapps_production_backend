@@ -522,9 +522,33 @@
     {
         "line_id": 25,
         "capture_type": "product",
-        "key": "trimmed_lbs",
+        "key": "gross_weight",
         "is_required": true,
         "order": 7,
+        "label": null
+    },
+    {
+        "line_id": 25,
+        "capture_type": "product",
+        "key": "recipient_id",
+        "is_required": false,
+        "order": 8,
+        "label": null
+    },
+    {
+        "line_id": 25,
+        "capture_type": "product",
+        "key": "recipient_qty",
+        "is_required": false,
+        "order": 9,
+        "label": null
+    },
+    {
+        "line_id": 25,
+        "capture_type": "product",
+        "key": "net_weight",
+        "is_required": false,
+        "order": 10,
         "label": null
     },
     {
@@ -532,15 +556,7 @@
         "capture_type": null,
         "key": "observations",
         "is_required": true,
-        "order": 8,
-        "label": null
-    },
-    {
-        "line_id": 25,
-        "capture_type": "product",
-        "key": "recovery_pct",
-        "is_required": false,
-        "order": 9,
+        "order": 11,
         "label": null
     },
     {
@@ -666,7 +682,7 @@
     {
         "line_id": 28,
         "capture_type": "product",
-        "key": "trimmed_lbs",
+        "key": "gross_weight",
         "is_required": true,
         "order": 7,
         "label": null
@@ -674,9 +690,25 @@
     {
         "line_id": 28,
         "capture_type": "product",
-        "key": "recovery_pct",
+        "key": "recipient_id",
         "is_required": false,
         "order": 8,
+        "label": null
+    },
+    {
+        "line_id": 28,
+        "capture_type": "product",
+        "key": "recipient_qty",
+        "is_required": false,
+        "order": 9,
+        "label": null
+    },
+    {
+        "line_id": 28,
+        "capture_type": "product",
+        "key": "net_weight",
+        "is_required": false,
+        "order": 10,
         "label": null
     },
     {
@@ -684,7 +716,7 @@
         "capture_type": null,
         "key": "observations",
         "is_required": true,
-        "order": 9,
+        "order": 11,
         "label": null
     },
     {
@@ -738,7 +770,7 @@
     {
         "line_id": 29,
         "capture_type": "product",
-        "key": "trimmed_lbs",
+        "key": "gross_weight",
         "is_required": true,
         "order": 7,
         "label": null
@@ -746,9 +778,25 @@
     {
         "line_id": 29,
         "capture_type": "product",
-        "key": "recovery_pct",
+        "key": "recipient_id",
         "is_required": false,
         "order": 8,
+        "label": null
+    },
+    {
+        "line_id": 29,
+        "capture_type": "product",
+        "key": "recipient_qty",
+        "is_required": false,
+        "order": 9,
+        "label": null
+    },
+    {
+        "line_id": 29,
+        "capture_type": "product",
+        "key": "net_weight",
+        "is_required": false,
+        "order": 10,
         "label": null
     },
     {
@@ -756,7 +804,7 @@
         "capture_type": null,
         "key": "observations",
         "is_required": true,
-        "order": 9,
+        "order": 11,
         "label": null
     },
     {
@@ -810,17 +858,33 @@
     {
         "line_id": 30,
         "capture_type": "product",
-        "key": "trimmed_lbs",
-        "is_required": false,
+        "key": "gross_weight",
+        "is_required": true,
         "order": 7,
         "label": null
     },
     {
         "line_id": 30,
         "capture_type": "product",
-        "key": "recovery_pct",
+        "key": "recipient_id",
         "is_required": false,
         "order": 8,
+        "label": null
+    },
+    {
+        "line_id": 30,
+        "capture_type": "product",
+        "key": "recipient_qty",
+        "is_required": false,
+        "order": 9,
+        "label": null
+    },
+    {
+        "line_id": 30,
+        "capture_type": "product",
+        "key": "net_weight",
+        "is_required": false,
+        "order": 10,
         "label": null
     },
     {
@@ -828,7 +892,7 @@
         "capture_type": null,
         "key": "observations",
         "is_required": false,
-        "order": 9,
+        "order": 11,
         "label": null
     },
     {
@@ -1186,7 +1250,7 @@
     {
         "line_id": 50,
         "capture_type": "product",
-        "key": "trimmed_lbs",
+        "key": "gross_weight",
         "is_required": true,
         "order": 7,
         "label": null
@@ -1194,7 +1258,7 @@
     {
         "line_id": 50,
         "capture_type": "product",
-        "key": "rejected_lbs",
+        "key": "recipient_id",
         "is_required": false,
         "order": 8,
         "label": null
@@ -1202,7 +1266,7 @@
     {
         "line_id": 50,
         "capture_type": "product",
-        "key": "packed_lbs",
+        "key": "recipient_qty",
         "is_required": false,
         "order": 9,
         "label": null
@@ -1210,17 +1274,9 @@
     {
         "line_id": 50,
         "capture_type": "product",
-        "key": "recovery_pct",
+        "key": "net_weight",
         "is_required": false,
         "order": 10,
-        "label": null
-    },
-    {
-        "line_id": 50,
-        "capture_type": "product",
-        "key": "rejection_pct",
-        "is_required": false,
-        "order": 11,
         "label": null
     },
     {
@@ -1228,7 +1284,7 @@
         "capture_type": null,
         "key": "observations",
         "is_required": false,
-        "order": 12,
+        "order": 11,
         "label": null
     },
     {

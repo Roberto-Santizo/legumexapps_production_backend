@@ -23,7 +23,7 @@ class DashboardMetricsCalculator
     {
         return (float) ($task->performance_records_sum_net_weight ?? 0)
             + (float) ($task->lot_records_sum_trimmed_lbs ?? 0)
-            + (float) ($task->product_records_sum_trimmed_lbs ?? 0);
+            + (float) ($task->product_records_sum_net_weight ?? 0);
     }
 
     /**

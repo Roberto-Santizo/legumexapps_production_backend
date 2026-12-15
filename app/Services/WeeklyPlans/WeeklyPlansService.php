@@ -87,7 +87,7 @@ class WeeklyPlansService implements WeeklyPlansServiceInterface
             ->with(['performance.sku.client', 'performance.line', 'createdBy'])
             ->withSum('performanceRecords as performance_records_sum_net_weight', 'net_weight')
             ->withSum('lotRecords', 'trimmed_lbs')
-            ->withSum('productRecords', 'trimmed_lbs')
+            ->withSum('productRecords', 'net_weight')
             ->get()
             ->sortBy([
                 fn ($a, $b) => ($a->operation_date === null) <=> ($b->operation_date === null),

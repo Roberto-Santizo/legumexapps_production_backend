@@ -23,8 +23,8 @@ class ListProductRecords implements Tool
      */
     public function description(): Stringable|string
     {
-        return 'Lista las tomas por producto (familia product) de una tarea, fila por fila: GRN al que pertenece, materia prima (raw_material_name), recortadas, rechazo, empacadas, '
-            .'% recuperación (recortadas / MP aplicada del GRN) y % rechazo (rechazo / MP aplicada del GRN). Para totales o porcentajes usa SummarizeProductRecords.';
+        return 'Lista las tomas por producto (familia product) de una tarea, fila por fila: GRN al que pertenece, materia prima (raw_material_name), peso bruto (gross_weight), '
+            .'recipiente (recipient_name, recipient_weight), cantidad de recipientes (recipient_qty) y peso neto (net_weight = bruto − cantidad × peso del recipiente). Para totales o porcentajes usa SummarizeProductRecords.';
     }
 
     /**

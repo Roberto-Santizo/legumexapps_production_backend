@@ -320,7 +320,7 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
     }
 
     /**
-     * Valor de una columna para un producto: HORA y campos header salen del GRN, la materia prima como su nombre.
+     * Valor de una columna para un producto: HORA y campos header salen del GRN, materia prima y recipiente como su nombre.
      *
      * @param  array{label: string, key: string, is_system: bool, data_type: CaptureFieldDataType}  $column
      */
@@ -331,6 +331,7 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
         return match (true) {
             $key === 'created_at', WeeklyPlanTaskGrnRecord::captureLevel($key) === WeeklyPlanTaskGrnRecord::LEVEL_HEADER => $product->grnRecord->getAttribute($key),
             $key === 'raw_material_id' => $product->rawMaterial?->product_name,
+            $key === 'recipient_id' => $product->recipient?->name,
             $column['is_system'] => $product->getAttribute($key),
             default => $product->extra_values[$key] ?? null,
         };

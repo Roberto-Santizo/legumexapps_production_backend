@@ -2,6 +2,7 @@
 
 namespace App\Services\Recipients;
 
+use App\Errors\BadRequestError;
 use App\Errors\NotFoundError;
 use App\Interfaces\Recipients\RecipientsServiceInterface;
 use App\Models\Recipient;
@@ -60,6 +61,11 @@ class RecipientsService implements RecipientsServiceInterface
     public function deleteRecipientById(string $id)
     {
         $recipient = $this->getRecipientById($id);
+
+        if ($recipient->productRecords()->exists()) {
+            throw new BadRequestError('El recipiente tiene registros de producción y no se puede eliminar');
+        }
+
         $recipient->delete();
 
         return true;

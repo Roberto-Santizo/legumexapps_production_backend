@@ -31,7 +31,7 @@ class CreateWeeklyPlanTaskGrnRecordRequest extends FormRequest
             'entry_date' => ['required', 'date_format:Y-m-d'],
             'grn' => ['required', 'string', 'max:50'],
             'intake_lbs' => ['required', 'numeric', 'min:0'],
-            'applied_raw_lbs' => ['required', 'numeric', 'min:0'],
+            'applied_raw_lbs' => ['nullable', 'numeric', 'min:0'],
             'grn_balance' => ['prohibited'],
             'observations' => ['nullable', 'string', 'max:500'],
         ];
@@ -55,7 +55,6 @@ class CreateWeeklyPlanTaskGrnRecordRequest extends FormRequest
             'intake_lbs.numeric' => 'El peso en libras al ingreso debe ser un valor numérico.',
             'intake_lbs.min' => 'El peso en libras al ingreso debe ser mayor o igual a 0.',
 
-            'applied_raw_lbs.required' => 'La MP aplicada es obligatoria.',
             'applied_raw_lbs.numeric' => 'La MP aplicada debe ser un valor numérico.',
             'applied_raw_lbs.min' => 'La MP aplicada debe ser mayor o igual a 0.',
 

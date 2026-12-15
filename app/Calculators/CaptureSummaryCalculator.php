@@ -69,7 +69,7 @@ class CaptureSummaryCalculator
     }
 
     /**
-     * Summarize GRN records: totals and weighted recovery and rejection percentages from the GRN columns,
+     * Summarize GRN records: totals and weighted recovery percentage from the GRN columns (trimmed = net weight of products),
      * and groups by raw material from ProductSummaryCalculator.
      *
      * @param  Collection<int, WeeklyPlanTaskGrnRecord>  $records  with products.rawMaterial
@@ -82,12 +82,11 @@ class CaptureSummaryCalculator
             captureType: CaptureType::Product,
             records: $records,
             tasks: $tasks,
-            totalColumns: ['applied_raw_lbs', 'trimmed_lbs', 'rejected_lbs', 'packed_lbs'],
+            totalColumns: ['applied_raw_lbs', 'trimmed_lbs'],
             producedColumn: 'trimmed_lbs',
             producedKey: 'produced_lbs',
             percentages: [
                 'recovery_pct' => ['trimmed_lbs', 'applied_raw_lbs'],
-                'rejection_pct' => ['rejected_lbs', 'applied_raw_lbs'],
             ],
             groupKey: 'raw_material',
             groupColumns: [],

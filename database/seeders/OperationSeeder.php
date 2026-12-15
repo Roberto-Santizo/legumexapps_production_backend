@@ -11,6 +11,7 @@ use App\Models\LineSku;
 use App\Models\PackingMaterial;
 use App\Models\Position;
 use App\Models\RawMaterial;
+use App\Models\Recipient;
 use App\Models\Sku;
 use App\Models\Timeout;
 use App\Models\User;
@@ -110,6 +111,8 @@ class OperationSeeder extends Seeder
      */
     private array $crewPools = [];
 
+    private Recipient $recipient;
+
     public function __construct(
         private PalletCalculator $palletCalculator,
         private LotCalculator $lotCalculator,
@@ -131,6 +134,7 @@ class OperationSeeder extends Seeder
 
         $this->userId = $userId;
         $this->timeoutIds = Timeout::pluck('id', 'name')->all();
+        $this->recipient = Recipient::firstOrCreate(['name' => 'Canasta'], ['weight' => 2.5, 'created_by' => $userId]);
 
         $lines = Line::with('lineFields.captureField')->whereIn('code', array_keys(self::LINE_DAYS))->get()->keyBy('code');
 
@@ -442,7 +446,7 @@ class OperationSeeder extends Seeder
     }
 
     /**
-     * One or two GRNs; each one has a product per raw material of the SKU recipe, split by its percentage. Totals as
+     * One or two GRNs; each one has a product (weighing in baskets) per raw material of the SKU recipe, split by its percentage. Totals as
      * endWeeklyPlanProductTask, which does not compute production for this family.
      *
      * @param  list<string>  $assignedKeys
@@ -479,18 +483,19 @@ class OperationSeeder extends Seeder
             $products = [];
 
             foreach ($recipeItems->unique('raw_material_id') as $recipeItem) {
-                $trimmedLbs = $grnTrimmedLbs * $recipeItem->percentage / 100;
-                $productRawLbs = $appliedRawLbs * $recipeItem->percentage / 100;
+                $netWeight = $grnTrimmedLbs * $recipeItem->percentage / 100;
+                $recipientWeight = (float) $this->recipient->weight;
+                $recipientQty = max(1, (int) round($netWeight / 40));
 
                 $values = $this->onlyAssigned([
-                    'trimmed_lbs' => round($trimmedLbs, 2),
-                    'rejected_lbs' => round(($productRawLbs - $trimmedLbs) * $this->random->getFloat(0.5, 0.8), 2),
-                    'packed_lbs' => round($trimmedLbs * $this->random->getFloat(0.98, 1), 2),
+                    'gross_weight' => round($netWeight + $recipientQty * $recipientWeight, 2),
+                    'recipient_id' => $this->recipient->id,
+                    'recipient_qty' => $recipientQty,
                 ], $assignedKeys);
 
                 $product = [
                     ...$values,
-                    ...$this->productCalculator->calculateProduct($values, $grnValues['applied_raw_lbs'], $assignedKeys),
+                    ...$this->productCalculator->calculateProduct($values, $recipientWeight, $assignedKeys),
                     'weekly_plan_task_grn_record_id' => $grnId,
                     'weekly_plan_task_id' => $taskId,
                     'raw_material_id' => $recipeItem->raw_material_id,

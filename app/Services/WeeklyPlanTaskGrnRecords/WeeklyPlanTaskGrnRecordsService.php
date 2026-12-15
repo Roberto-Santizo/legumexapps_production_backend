@@ -9,19 +9,17 @@ use App\Errors\BadRequestError;
 use App\Errors\NotFoundError;
 use App\Interfaces\WeeklyPlanTaskGrnRecords\WeeklyPlanTaskGrnRecordsServiceInterface;
 use App\Interfaces\WeeklyPlanTasks\WeeklyPlanTasksServiceInterface;
-use App\Models\LineField;
 use App\Models\WeeklyPlanTask;
 use App\Models\WeeklyPlanTaskGrnRecord;
 use App\Models\WeeklyPlanTaskProductRecord;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Override;
 
 class WeeklyPlanTaskGrnRecordsService implements WeeklyPlanTaskGrnRecordsServiceInterface
 {
-    private const RELATIONS = ['user', 'products.rawMaterial', 'products.user'];
+    private const RELATIONS = ['user', 'products.rawMaterial', 'products.recipient', 'products.user'];
 
     public function __construct(
         private WeeklyPlanTasksServiceInterface $weeklyPlanTasksService,
@@ -42,6 +40,7 @@ class WeeklyPlanTaskGrnRecordsService implements WeeklyPlanTaskGrnRecordsService
             'user',
             'products' => fn ($query) => $query->orderBy('created_at'),
             'products.rawMaterial',
+            'products.recipient',
             'products.user',
         ])
             ->where('weekly_plan_task_id', $weeklyPlanTaskId)
@@ -122,17 +121,9 @@ class WeeklyPlanTaskGrnRecordsService implements WeeklyPlanTaskGrnRecordsService
     #[Override]
     public function recalculateGrnRecord(WeeklyPlanTaskGrnRecord $grnRecord): void
     {
-        $lineFields = $this->weeklyPlanTasksService->getCaptureLineFields($grnRecord->task, CaptureType::Product);
-        $assignedKeys = $this->assignedKeys($lineFields);
-        $appliedRawLbs = $grnRecord->applied_raw_lbs;
+        $products = $grnRecord->products()->get()->map(fn (WeeklyPlanTaskProductRecord $product) => $product->only(WeeklyPlanTaskProductRecord::SYSTEM_KEYS));
 
-        $products = $grnRecord->products()->get()->map(function (WeeklyPlanTaskProductRecord $product) use ($appliedRawLbs, $assignedKeys) {
-            $product->update($this->productCalculator->calculateProduct($product->only(WeeklyPlanTaskProductRecord::SYSTEM_KEYS), $appliedRawLbs, $assignedKeys));
-
-            return $product->only(WeeklyPlanTaskProductRecord::SYSTEM_KEYS);
-        });
-
-        $grnRecord->update($this->productCalculator->aggregateGrn($products->all(), $appliedRawLbs));
+        $grnRecord->update($this->productCalculator->aggregateGrn($products->all(), $grnRecord->applied_raw_lbs));
     }
 
     #[Override]
@@ -196,7 +187,7 @@ class WeeklyPlanTaskGrnRecordsService implements WeeklyPlanTaskGrnRecordsService
     }
 
     /**
-     * The trimmed plus rejected pounds of the products can not exceed the applied raw material of the GRN.
+     * The net weight of the products can not exceed the applied raw material of the GRN.
      *
      * @param  array<int, WeeklyPlanTaskProductRecord>  $products
      */
@@ -207,21 +198,12 @@ class WeeklyPlanTaskGrnRecordsService implements WeeklyPlanTaskGrnRecordsService
         }
 
         $processedLbs = array_sum(array_map(
-            fn (WeeklyPlanTaskProductRecord $product) => (float) $product->trimmed_lbs + (float) $product->rejected_lbs,
+            fn (WeeklyPlanTaskProductRecord $product) => (float) $product->net_weight,
             $products
         ));
 
         if ($processedLbs > (float) $appliedRawLbs) {
-            throw new BadRequestError('Las libras recortadas y el rechazo de los productos no pueden superar la MP aplicada');
+            throw new BadRequestError('El peso neto de los productos no puede superar la MP aplicada');
         }
-    }
-
-    /**
-     * @param  Collection<int, LineField>  $lineFields
-     * @return array<int, string>
-     */
-    private function assignedKeys(Collection $lineFields): array
-    {
-        return $lineFields->map(fn (LineField $lineField) => $lineField->captureField->key)->all();
     }
 }

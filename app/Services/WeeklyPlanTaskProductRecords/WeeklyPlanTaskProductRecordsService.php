@@ -10,6 +10,7 @@ use App\Interfaces\WeeklyPlanTaskGrnRecords\WeeklyPlanTaskGrnRecordsServiceInter
 use App\Interfaces\WeeklyPlanTaskProductRecords\WeeklyPlanTaskProductRecordsServiceInterface;
 use App\Interfaces\WeeklyPlanTasks\WeeklyPlanTasksServiceInterface;
 use App\Models\LineField;
+use App\Models\Recipient;
 use App\Models\WeeklyPlanTask;
 use App\Models\WeeklyPlanTaskGrnRecord;
 use App\Models\WeeklyPlanTaskProductRecord;
@@ -36,7 +37,7 @@ class WeeklyPlanTaskProductRecordsService implements WeeklyPlanTaskProductRecord
             throw new BadRequestError('El id del registro GRN es obligatorio');
         }
 
-        return WeeklyPlanTaskProductRecord::with(['user', 'rawMaterial'])
+        return WeeklyPlanTaskProductRecord::with(['user', 'rawMaterial', 'recipient'])
             ->where('weekly_plan_task_grn_record_id', $weeklyPlanTaskGrnRecordId)
             ->orderBy('created_at')
             ->get();
@@ -52,12 +53,13 @@ class WeeklyPlanTaskProductRecordsService implements WeeklyPlanTaskProductRecord
 
         $columns = Arr::only($data['values'], WeeklyPlanTaskProductRecord::SYSTEM_KEYS);
         $extraValues = Arr::except($data['values'], WeeklyPlanTaskProductRecord::SYSTEM_KEYS);
-        $this->ensureProductIsValid($grnRecord, $columns);
+        $calculated = $this->calculate($lineFields, $columns);
+        $this->ensureProductIsValid($grnRecord, [...$columns, ...$calculated]);
 
-        return DB::transaction(function () use ($grnRecord, $task, $lineFields, $columns, $extraValues) {
+        return DB::transaction(function () use ($grnRecord, $task, $columns, $calculated, $extraValues) {
             $product = WeeklyPlanTaskProductRecord::create([
                 ...$columns,
-                ...$this->calculate($lineFields, $columns, $grnRecord),
+                ...$calculated,
                 'weekly_plan_task_grn_record_id' => $grnRecord->id,
                 'weekly_plan_task_id' => $task->id,
                 'user_id' => auth()->user()->id,
@@ -73,7 +75,7 @@ class WeeklyPlanTaskProductRecordsService implements WeeklyPlanTaskProductRecord
     #[Override]
     public function getWeeklyPlanTaskProductRecordById(string $id)
     {
-        $product = WeeklyPlanTaskProductRecord::with(['user', 'rawMaterial'])->find($id);
+        $product = WeeklyPlanTaskProductRecord::with(['user', 'rawMaterial', 'recipient'])->find($id);
 
         if (! $product) {
             throw new NotFoundError('El registro de producto no existe');
@@ -99,12 +101,13 @@ class WeeklyPlanTaskProductRecordsService implements WeeklyPlanTaskProductRecord
             ...($product->extra_values ?? []),
             ...Arr::except($data['values'], WeeklyPlanTaskProductRecord::SYSTEM_KEYS),
         ];
-        $this->ensureProductIsValid($grnRecord, $columns, $product->id);
+        $calculated = $this->calculate($lineFields, $columns);
+        $this->ensureProductIsValid($grnRecord, [...$columns, ...$calculated], $product->id);
 
-        DB::transaction(function () use ($product, $grnRecord, $lineFields, $columns, $extraValues) {
+        DB::transaction(function () use ($product, $grnRecord, $columns, $calculated, $extraValues) {
             $product->update([
                 ...$columns,
-                ...$this->calculate($lineFields, $columns, $grnRecord),
+                ...$calculated,
                 'extra_values' => $extraValues ?: null,
             ]);
 
@@ -141,53 +144,52 @@ class WeeklyPlanTaskProductRecordsService implements WeeklyPlanTaskProductRecord
     }
 
     /**
-     * A raw material is registered once per GRN, the trimmed plus rejected pounds of all the products of the GRN can not
-     * exceed its applied raw material, and the packed pounds can not exceed the trimmed pounds.
+     * The recipient and its quantity are sent together, the tare of the recipients can not exceed the gross weight,
+     * and the net weight of all the products of the GRN can not exceed its applied raw material.
      *
-     * @param  array<string, mixed>  $columns  system columns of the new or edited product
+     * @param  array<string, mixed>  $columns  system columns of the new or edited product, net weight included
      */
     private function ensureProductIsValid(WeeklyPlanTaskGrnRecord $grnRecord, array $columns, ?int $ignoredProductId = null): void
     {
-        $otherProducts = $grnRecord->products()
-            ->when($ignoredProductId, fn ($query) => $query->whereKeyNot($ignoredProductId))
-            ->get();
+        if (($columns['recipient_id'] ?? null) === null xor ($columns['recipient_qty'] ?? null) === null) {
+            throw new BadRequestError('El recipiente y la cantidad de recipientes deben enviarse juntos');
+        }
 
-        $rawMaterialId = $columns['raw_material_id'] ?? null;
+        $netWeight = $columns['net_weight'] ?? null;
 
-        if ($rawMaterialId !== null && $otherProducts->contains('raw_material_id', (int) $rawMaterialId)) {
-            throw new BadRequestError('La materia prima ya está registrada en este GRN');
+        if ($netWeight !== null && $netWeight < 0) {
+            throw new BadRequestError('La tara de los recipientes no puede superar el peso bruto');
         }
 
         $appliedRawLbs = $grnRecord->applied_raw_lbs;
 
-        if ($appliedRawLbs !== null) {
-            $processedLbs = (float) ($columns['trimmed_lbs'] ?? 0) + (float) ($columns['rejected_lbs'] ?? 0)
-                + (float) $otherProducts->sum(fn (WeeklyPlanTaskProductRecord $product) => (float) $product->trimmed_lbs + (float) $product->rejected_lbs);
-
-            if ($processedLbs > (float) $appliedRawLbs) {
-                throw new BadRequestError('Las libras recortadas y el rechazo de los productos no pueden superar la MP aplicada');
-            }
+        if ($appliedRawLbs === null) {
+            return;
         }
 
-        $trimmedLbs = $columns['trimmed_lbs'] ?? null;
-        $packedLbs = $columns['packed_lbs'] ?? null;
+        $otherProductsNetWeight = (float) $grnRecord->products()
+            ->when($ignoredProductId, fn ($query) => $query->whereKeyNot($ignoredProductId))
+            ->sum('net_weight');
 
-        if ($packedLbs !== null && $trimmedLbs !== null && (float) $packedLbs > (float) $trimmedLbs) {
-            throw new BadRequestError('Lo empacado no puede superar las libras recortadas');
+        if ((float) $netWeight + $otherProductsNetWeight > (float) $appliedRawLbs) {
+            throw new BadRequestError('El peso neto de los productos no puede superar la MP aplicada');
         }
     }
 
     /**
-     * Resolve the percentages of the product against the applied raw material of its GRN.
+     * Resolve the net weight of the product with the current weight of its recipient; it is stored and does not change
+     * if the recipient weight changes later, until the product is edited.
      *
      * @param  Collection<int, LineField>  $lineFields
      * @param  array<string, mixed>  $columns
-     * @return array{recovery_pct: ?float, rejection_pct: ?float}
+     * @return array{net_weight: ?float}
      */
-    private function calculate(Collection $lineFields, array $columns, WeeklyPlanTaskGrnRecord $grnRecord): array
+    private function calculate(Collection $lineFields, array $columns): array
     {
         $assignedKeys = $lineFields->map(fn (LineField $lineField) => $lineField->captureField->key)->all();
+        $recipientId = $columns['recipient_id'] ?? null;
+        $recipientWeight = $recipientId !== null ? Recipient::find($recipientId)?->weight : null;
 
-        return $this->productCalculator->calculateProduct($columns, $grnRecord->applied_raw_lbs, $assignedKeys);
+        return $this->productCalculator->calculateProduct($columns, $recipientWeight !== null ? (float) $recipientWeight : null, $assignedKeys);
     }
 }

@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
-#[Fillable(['weekly_plan_task_grn_record_id', 'weekly_plan_task_id', 'user_id', 'raw_material_id', 'trimmed_lbs', 'rejected_lbs', 'packed_lbs', 'recovery_pct', 'rejection_pct', 'extra_values'])]
+#[Fillable(['weekly_plan_task_grn_record_id', 'weekly_plan_task_id', 'user_id', 'raw_material_id', 'gross_weight', 'recipient_id', 'recipient_qty', 'net_weight', 'extra_values'])]
 class WeeklyPlanTaskProductRecord extends Model
 {
     /**
@@ -13,11 +13,10 @@ class WeeklyPlanTaskProductRecord extends Model
      */
     public const SYSTEM_KEYS = [
         'raw_material_id',
-        'trimmed_lbs',
-        'rejected_lbs',
-        'packed_lbs',
-        'recovery_pct',
-        'rejection_pct',
+        'gross_weight',
+        'recipient_id',
+        'recipient_qty',
+        'net_weight',
     ];
 
     protected $casts = [
@@ -42,5 +41,10 @@ class WeeklyPlanTaskProductRecord extends Model
     public function rawMaterial()
     {
         return $this->belongsTo(RawMaterial::class);
+    }
+
+    public function recipient()
+    {
+        return $this->belongsTo(Recipient::class);
     }
 }

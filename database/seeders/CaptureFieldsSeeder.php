@@ -70,11 +70,10 @@ class CaptureFieldsSeeder extends Seeder
             $this->field(CaptureType::Product, 'applied_raw_lbs', 'MP aplicada', CaptureFieldDataType::Number),
             $this->field(CaptureType::Product, 'grn_balance', 'Saldo', CaptureFieldDataType::Number, ['intake_lbs', 'applied_raw_lbs']),
             $this->field(CaptureType::Product, 'raw_material_id', 'Materia prima', CaptureFieldDataType::Integer),
-            $this->field(CaptureType::Product, 'trimmed_lbs', 'Libras recortadas', CaptureFieldDataType::Number),
-            $this->field(CaptureType::Product, 'rejected_lbs', 'Rechazo', CaptureFieldDataType::Number),
-            $this->field(CaptureType::Product, 'packed_lbs', 'Empacado', CaptureFieldDataType::Number),
-            $this->field(CaptureType::Product, 'recovery_pct', '% Recuperación', CaptureFieldDataType::Number, ['trimmed_lbs', 'applied_raw_lbs']),
-            $this->field(CaptureType::Product, 'rejection_pct', '% Rechazo', CaptureFieldDataType::Number, ['rejected_lbs', 'applied_raw_lbs']),
+            $this->field(CaptureType::Product, 'gross_weight', 'Peso bruto', CaptureFieldDataType::Number),
+            $this->field(CaptureType::Product, 'recipient_id', 'Recipiente', CaptureFieldDataType::Integer),
+            $this->field(CaptureType::Product, 'recipient_qty', 'Cantidad de recipientes', CaptureFieldDataType::Integer),
+            $this->field(CaptureType::Product, 'net_weight', 'Peso neto', CaptureFieldDataType::Number, ['gross_weight', 'recipient_id', 'recipient_qty']),
         ];
     }
 

@@ -39,8 +39,9 @@ Cada línea captura en una sola familia (`capture_type`). Usa el detalle de la t
   - % sobremadurez = sobremaduro / MP aplicada
   - saldo GRN = ingreso − MP aplicada
 - `product` (por producto):
-  - % recuperación = recortadas / materia prima
-  - % rechazo = rechazo / materia prima
+  - peso neto = peso bruto − cantidad de recipientes × peso del recipiente
+  - libras producidas = Σ peso neto
+  - % recuperación = Σ peso neto / MP aplicada
 
 # Totales y porcentajes
 

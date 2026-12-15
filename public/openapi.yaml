@@ -3740,13 +3740,13 @@ paths:
         Los productos se agregan después con `POST /weekly-plan-task-product-records`.
         "Hora inicio" = `created_at` (`start_time`).
 
-        Validación (`422`, errores por campo): `entry_date` (`Y-m-d`), `grn` (máx. 50), `intake_lbs` y
-        `applied_raw_lbs` (numéricos `>= 0`) obligatorios; `observations` opcional (máx. 500); enviar
+        Validación (`422`, errores por campo): `entry_date` (`Y-m-d`), `grn` (máx. 50) e `intake_lbs` (numérico `>= 0`)
+        obligatorios; `applied_raw_lbs` (numérico `>= 0`, `<= intake_lbs`) y `observations` (máx. 500) opcionales; enviar
         `grn_balance` → `El saldo es calculado y no se puede enviar.`
 
-        Calculado: `grn_balance` = `intake_lbs − applied_raw_lbs`. Los agregados
-        (`trimmed_lbs`, `rejected_lbs`, `packed_lbs`, `recovery_pct`, `rejection_pct`) nacen en `null` y se
-        recalculan con cada escritura de sus productos.
+        Calculado: `grn_balance` = `intake_lbs − applied_raw_lbs` (`null` sin MP aplicada). Los agregados `trimmed_lbs` (Σ `net_weight`
+        de sus productos) y `recovery_pct` nacen en `null` y se recalculan con cada escritura de sus productos;
+        `rejected_lbs`, `packed_lbs` y `rejection_pct` quedan en `null` (los productos ya no los capturan).
 
         Errores `400`:
         - `Solo se pueden registrar GRN en una tarea en progreso`
@@ -3801,12 +3801,13 @@ paths:
       summary: Actualizar GRN
       description: |
         Mismas reglas que el `POST`, pero todos los campos son opcionales: los omitidos conservan su valor.
-        `entry_date`, `grn`, `intake_lbs` y `applied_raw_lbs` no se pueden vaciar; `observations: null` lo borra.
+        `entry_date`, `grn` e `intake_lbs` no se pueden vaciar; `applied_raw_lbs: null` y `observations: null` los borran.
+        `applied_raw_lbs` (nueva o actual) nunca puede superar `intake_lbs` (nueva o actual).
         Recalcula `grn_balance`, los porcentajes de **todos** sus productos
         (cambia el denominador) y los agregados del GRN. También acepta `PATCH`.
 
-        Errores `400`: los del `POST` y `Las libras recortadas y el rechazo de los productos no pueden superar la MP aplicada`
-        (si la nueva `applied_raw_lbs` queda por debajo de Σ recortadas + rechazo de sus productos).
+        Errores `400`: los del `POST` y `El peso neto de los productos no puede superar la MP aplicada`
+        (si la nueva `applied_raw_lbs` queda por debajo de Σ `net_weight` de sus productos; con `null` no se valida).
         `404`: `El registro GRN no existe`.
       requestBody:
         required: true
@@ -3818,7 +3819,7 @@ paths:
                 entry_date: { type: string, format: date }
                 grn: { type: string, maxLength: 50 }
                 intake_lbs: { type: number, minimum: 0 }
-                applied_raw_lbs: { type: number, minimum: 0 }
+                applied_raw_lbs: { type: [number, 'null'], minimum: 0 }
                 observations: { type: [string, 'null'], maxLength: 500 }
               examples: [{ applied_raw_lbs: 7500 }]
       responses:
@@ -3847,12 +3848,12 @@ paths:
       tags: [WeeklyPlanTaskGrnRecords]
       summary: Resumen de producción de una tarea product (fila TOTAL + por materia prima)
       description: |
-        - `totals`: sumas de `intake_lbs`, `applied_raw_lbs`, `trimmed_lbs`, `rejected_lbs`, `packed_lbs` de los
-          GRN; `recovery_pct` = Σ recortadas / Σ MP aplicada × 100; `rejection_pct` = Σ rechazo / Σ MP aplicada × 100.
+        - `totals`: sumas de `intake_lbs`, `applied_raw_lbs`, `trimmed_lbs` (Σ peso neto) de los GRN;
+          `recovery_pct` = Σ peso neto / Σ MP aplicada × 100. `rejected_lbs`, `packed_lbs`, `rejection_pct` → `null`.
         - `byRawMaterial`: solo materias primas con productos, ordenadas por `product_name`. La MP aplicada de cada
-          GRN se reparte entre sus productos **proporcional a `trimmed_lbs`** (en partes iguales si el GRN no tiene
-          recortadas; un GRN sin MP aplicada aporta 0). `recovery_pct` = recortadas / MP asignada;
-          `rejection_pct` = rechazo / MP asignada; `packed_recovery_pct` = empacado / recortadas.
+          GRN se reparte entre sus productos **proporcional a `net_weight`** (en partes iguales si el GRN no tiene
+          peso neto; un GRN sin MP aplicada aporta 0). `trimmed_lbs` = Σ peso neto; `recovery_pct` = peso neto /
+          MP asignada; `rejected_lbs`, `rejection_pct`, `packed_lbs`, `packed_recovery_pct` → `null`.
 
         Porcentajes en escala 0–100; `null` si el denominador es 0 o null. Valores a 2 decimales.
         Requiere permiso `weekly-plan-tasks.view`.
@@ -3904,25 +3905,27 @@ paths:
       summary: Agregar producto a un GRN (registrador = usuario autenticado)
       description: |
         Solo con la tarea del GRN en status `4`. `values` solo acepta keys de nivel `item` de la línea
-        (`raw_material_id`, `trimmed_lbs`, `rejected_lbs`, `packed_lbs` y campos custom → `extra_values`).
+        (`raw_material_id`, `gross_weight`, `recipient_id`, `recipient_qty` y campos custom → `extra_values`).
+        Una misma materia prima puede registrarse varias veces en un GRN (un pesaje por registro).
 
         Validación de `values` (`422`):
         - `raw_material_id`: entero, **siempre obligatorio** al crear; debe existir con `is_trimmed = true`, si no
           → `La materia prima no existe o no es de recorte.`
+        - `recipient_id`: entero, debe existir en `recipients` → `El recipiente no existe.`
         - Resto según `data_type`; numéricos de sistema `>= 0`. Una key `header` (ej. `grn`) →
-          `El campo {key} no está configurado para la línea`.
+          `El campo {key} no está configurado para la línea`. Enviar `net_weight` → es calculado.
 
-        Calculados (si están asignados), contra la MP aplicada del GRN (escala 0–100):
-        - `recovery_pct` = `trimmed_lbs / applied_raw_lbs × 100`
-        - `rejection_pct` = `rejected_lbs / applied_raw_lbs × 100`
-        `null` si falta la entrada o `applied_raw_lbs` es `null` o `0`. Cada escritura recalcula los agregados del GRN.
+        Calculado (si está asignado): `net_weight` = `gross_weight − recipient_qty × recipient.weight` (tara 0 sin
+        recipiente). Se guarda con el peso del recipiente al momento de crear/editar: cambiar después el peso del
+        recipiente no lo modifica. `null` sin `gross_weight`. Cada escritura recalcula los agregados del GRN.
 
         Errores `400`:
         - `Solo se pueden registrar productos en una tarea en progreso`
         - `La línea no tiene configurada la materia prima`
-        - `La materia prima ya está registrada en este GRN` (en otro GRN se permite)
-        - `Las libras recortadas y el rechazo de los productos no pueden superar la MP aplicada` (Σ de todos los
-          productos del GRN; un `null` cuenta como `0`; no aplica si el GRN no tiene MP aplicada)
+        - `El recipiente y la cantidad de recipientes deben enviarse juntos`
+        - `La tara de los recipientes no puede superar el peso bruto`
+        - `El peso neto de los productos no puede superar la MP aplicada` (Σ de todos los productos del GRN;
+          un `null` cuenta como `0`; no aplica si el GRN no tiene MP aplicada)
         - `Lo empacado no puede superar las libras recortadas`
 
         Error `404`: `El registro GRN no existe` (también `422` si `weekly_plan_task_grn_record_id` no existe).
@@ -3973,7 +3976,8 @@ paths:
       description: |
         Mismas reglas que el `POST`, pero todas las keys de `values` son opcionales: las omitidas conservan
         su valor y una key con `null` lo borra (en `extra_values` queda la key con `null`). Las validaciones usan
-        los valores finales; recalcula sus porcentajes y los agregados del GRN. También acepta `PATCH`.
+        los valores finales; recalcula `net_weight` con el peso **actual** del recipiente y los agregados del GRN.
+        También acepta `PATCH`.
 
         Errores `400`: los mismos del `POST`. `404`: `El registro de producto no existe`.
       requestBody:
@@ -3988,7 +3992,7 @@ paths:
                   type: object
                   description: '`{ key: valor }` de los campos `item` asignados a la línea'
                   additionalProperties: true
-                  examples: [{ trimmed_lbs: 4300, packed_lbs: null }]
+                  examples: [{ recipient_qty: 5 }]
       responses:
         '200': { $ref: '#/components/responses/NullData' }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -5037,7 +5041,7 @@ components:
         hours: { type: number }
         weighed_pounds: { type: [number, 'null'] }
         waste_pounds: { type: [number, 'null'], description: 'Libras de desecho; `null` si no se han registrado, `0` si no hubo desecho' }
-        recorded_pounds: { type: number, description: 'Avance ("cuánto lleva"): suma de `net_weight` de las tarimas + suma de `trimmed_lbs` de los lotes + suma de `trimmed_lbs` de los productos registrados; los `null` cuentan como `0`' }
+        recorded_pounds: { type: number, description: 'Avance ("cuánto lleva"): suma de `net_weight` de las tarimas + suma de `trimmed_lbs` de los lotes + suma de `net_weight` de los productos registrados; los `null` cuentan como `0`' }
         planned_pounds: { type: number, description: '`boxes × sku.presentation` ("cuánto es"); `0` si el SKU no tiene `presentation`' }
         timeout_hours: { type: number, description: 'Suma de `duration_hours` de los tiempos muertos cerrados (2 decimales)' }
         open_timeout_id: { type: [integer, 'null'], description: 'ID del tiempo muerto abierto; `null` si no hay ninguno' }
@@ -5188,11 +5192,11 @@ components:
         intake_lbs: { type: [number, 'null'], description: Peso en libras al ingreso }
         applied_raw_lbs: { type: [number, 'null'], description: MP aplicada }
         grn_balance: { type: [number, 'null'], description: 'Calculado: `intake_lbs − applied_raw_lbs`' }
-        trimmed_lbs: { type: [number, 'null'], description: 'Agregado: Σ recortadas de sus productos' }
-        rejected_lbs: { type: [number, 'null'], description: 'Agregado: Σ rechazo de sus productos' }
-        packed_lbs: { type: [number, 'null'], description: 'Agregado: Σ empacado de sus productos' }
-        recovery_pct: { type: [number, 'null'], description: 'Agregado: Σ recortadas / `applied_raw_lbs` × 100' }
-        rejection_pct: { type: [number, 'null'], description: 'Agregado: Σ rechazo / `applied_raw_lbs` × 100' }
+        trimmed_lbs: { type: [number, 'null'], description: 'Agregado: Σ `net_weight` de sus productos' }
+        rejected_lbs: { type: 'null', description: 'Siempre `null` (los productos ya no capturan rechazo)' }
+        packed_lbs: { type: 'null', description: 'Siempre `null` (los productos ya no capturan empacado)' }
+        recovery_pct: { type: [number, 'null'], description: 'Agregado: Σ `net_weight` / `applied_raw_lbs` × 100' }
+        rejection_pct: { type: 'null', description: 'Siempre `null`' }
         observations: { type: [string, 'null'] }
         start_time: { type: string, readOnly: true, description: 'Hora inicio `H:i` (de `created_at`)', examples: ['07:00'] }
         user_id: { type: integer }
@@ -5203,13 +5207,13 @@ components:
     WeeklyPlanTaskGrnRecordInput:
       type: object
       description: Campos fijos del GRN (no dependen de la configuración de la línea); `grn_balance` es calculado.
-      required: [weekly_plan_task_id, entry_date, grn, intake_lbs, applied_raw_lbs]
+      required: [weekly_plan_task_id, entry_date, grn, intake_lbs]
       properties:
         weekly_plan_task_id: { type: integer }
         entry_date: { type: string, format: date, examples: ['2026-05-10'] }
         grn: { type: string, maxLength: 50, examples: ['80592'] }
         intake_lbs: { type: number, minimum: 0, examples: [7979] }
-        applied_raw_lbs: { type: number, minimum: 0, examples: [7979] }
+        applied_raw_lbs: { type: [number, 'null'], minimum: 0, description: "Opcional; <= intake_lbs", examples: [7979] }
         observations: { type: [string, 'null'], maxLength: 500 }
     WeeklyPlanTaskProductRecord:
       type: object
@@ -5220,11 +5224,12 @@ components:
         raw_material_id: { type: integer }
         raw_material_code: { type: string, examples: ['BRO-SM/3060N'] }
         raw_material_name: { type: string, examples: ['BROCOLI NATURAL'] }
-        trimmed_lbs: { type: [number, 'null'], description: Libras recortadas }
-        rejected_lbs: { type: [number, 'null'], description: Rechazo }
-        packed_lbs: { type: [number, 'null'], description: Empacado }
-        recovery_pct: { type: [number, 'null'], description: 'Calculado: `trimmed_lbs / applied_raw_lbs del GRN × 100` (2 decimales)' }
-        rejection_pct: { type: [number, 'null'], description: 'Calculado: `rejected_lbs / applied_raw_lbs del GRN × 100` (2 decimales)' }
+        gross_weight: { type: [number, 'null'], description: Peso bruto, examples: [1000] }
+        recipient_id: { type: [integer, 'null'], examples: [1] }
+        recipient_name: { type: [string, 'null'], examples: ['Canasta'] }
+        recipient_weight: { type: [number, 'null'], description: 'Peso **actual** del recipiente (informativo)', examples: [2] }
+        recipient_qty: { type: [integer, 'null'], description: Cantidad de recipientes, examples: [10] }
+        net_weight: { type: [number, 'null'], description: 'Calculado y congelado: `gross_weight − recipient_qty × peso del recipiente` (2 decimales)', examples: [980] }
         extra_values:
           type: object
           description: 'Valores de los campos custom `{ key: valor }`; `{}` si no hay'
@@ -5243,7 +5248,7 @@ components:
           description: '`{ key: valor }` de los campos `item` asignados a la línea (sistema y custom); sin calculados. `raw_material_id` siempre obligatorio'
           additionalProperties: true
           examples:
-            - { raw_material_id: 4, trimmed_lbs: 4287, rejected_lbs: 542, packed_lbs: 4100 }
+            - { raw_material_id: 4, gross_weight: 1000, recipient_id: 1, recipient_qty: 10 }
     WeeklyPlanTaskProductSummary:
       type: object
       properties:

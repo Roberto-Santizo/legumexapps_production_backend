@@ -5,22 +5,36 @@ namespace App\Calculators;
 class ProductCalculator
 {
     /**
-     * Resolve the calculated fields of a product of a GRN; a percentage is only calculated when it is assigned to the line,
-     * its input is present and the applied raw material of the GRN is greater than zero. Percentages use a 0-100 scale.
+     * Resolve the calculated fields of a product of a GRN: the net weight is the gross weight minus the tare of its
+     * recipients (quantity times the recipient weight, zero without recipients). It is only calculated when it is
+     * assigned to the line and the gross weight is present.
      *
      * @param  array<string, mixed>  $productValues  captured system values of the product
+     * @param  float|null  $recipientWeight  current weight of the product recipient
      * @param  array<int, string>  $assignedKeys  keys assigned to the line
-     * @return array{recovery_pct: ?float, rejection_pct: ?float}
+     * @return array{net_weight: ?float}
      */
-    public function calculateProduct(array $productValues, ?float $appliedRawLbs, array $assignedKeys): array
+    public function calculateProduct(array $productValues, ?float $recipientWeight, array $assignedKeys): array
     {
-        $trimmedLbs = $productValues['trimmed_lbs'] ?? null;
-        $rejectedLbs = $productValues['rejected_lbs'] ?? null;
+        $grossWeight = $productValues['gross_weight'] ?? null;
 
-        return [
-            'recovery_pct' => in_array('recovery_pct', $assignedKeys, true) ? $this->percentage($trimmedLbs, $appliedRawLbs) : null,
-            'rejection_pct' => in_array('rejection_pct', $assignedKeys, true) ? $this->percentage($rejectedLbs, $appliedRawLbs) : null,
-        ];
+        if (! in_array('net_weight', $assignedKeys, true) || $grossWeight === null) {
+            return ['net_weight' => null];
+        }
+
+        return ['net_weight' => (float) $grossWeight - $this->tare($productValues['recipient_qty'] ?? null, $recipientWeight)];
+    }
+
+    /**
+     * Weight of the recipients of a product; zero when it has no recipients.
+     */
+    public function tare(mixed $recipientQty, ?float $recipientWeight): float
+    {
+        if ($recipientQty === null || $recipientWeight === null) {
+            return 0.0;
+        }
+
+        return (float) $recipientQty * $recipientWeight;
     }
 
     /**
@@ -43,23 +57,23 @@ class ProductCalculator
     }
 
     /**
-     * Aggregate the products of a GRN: sums of their pounds (null when no product has a value) and percentages
-     * of those sums against the applied raw material of the GRN.
+     * Aggregate the products of a GRN: the trimmed pounds of the GRN are the sum of the net weight of its products
+     * (null when no product has a value) and the recovery is that sum against the applied raw material. Products no
+     * longer capture rejected or packed pounds, so those GRN columns stay null.
      *
      * @param  array<int, array<string, mixed>>  $products  product columns already calculated
-     * @return array{trimmed_lbs: ?float, rejected_lbs: ?float, packed_lbs: ?float, recovery_pct: ?float, rejection_pct: ?float}
+     * @return array{trimmed_lbs: ?float, rejected_lbs: null, packed_lbs: null, recovery_pct: ?float, rejection_pct: null}
      */
     public function aggregateGrn(array $products, ?float $appliedRawLbs): array
     {
-        $trimmedLbs = $this->sum($products, 'trimmed_lbs');
-        $rejectedLbs = $this->sum($products, 'rejected_lbs');
+        $trimmedLbs = $this->sum($products, 'net_weight');
 
         return [
             'trimmed_lbs' => $trimmedLbs,
-            'rejected_lbs' => $rejectedLbs,
-            'packed_lbs' => $this->sum($products, 'packed_lbs'),
+            'rejected_lbs' => null,
+            'packed_lbs' => null,
             'recovery_pct' => $this->percentage($trimmedLbs, $appliedRawLbs),
-            'rejection_pct' => $this->percentage($rejectedLbs, $appliedRawLbs),
+            'rejection_pct' => null,
         ];
     }
 

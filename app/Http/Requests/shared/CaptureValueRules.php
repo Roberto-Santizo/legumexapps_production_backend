@@ -109,6 +109,7 @@ class CaptureValueRules
             'values.*.boolean' => 'El campo :attribute debe ser verdadero o falso.',
             'values.*.in' => 'El campo :attribute no es una opción válida.',
             'values.raw_material_id.exists' => 'La materia prima no existe o no es de recorte.',
+            'values.recipient_id.exists' => 'El recipiente no existe.',
         ];
     }
 
@@ -140,6 +141,7 @@ class CaptureValueRules
             $captureField->key === 'lot' => ['string', 'max:50'],
             $captureField->key === 'grn' => ['string', 'max:50'],
             $captureField->key === 'raw_material_id' => ['integer', Rule::exists('raw_materials', 'id')->where('is_trimmed', true)],
+            $captureField->key === 'recipient_id' => ['integer', Rule::exists('recipients', 'id')],
             in_array($captureField->data_type, [CaptureFieldDataType::Number, CaptureFieldDataType::Integer], true) => [...$rules, 'min:0'],
             default => $rules,
         };

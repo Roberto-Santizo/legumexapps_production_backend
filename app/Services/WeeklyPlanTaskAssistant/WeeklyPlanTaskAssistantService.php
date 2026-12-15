@@ -298,7 +298,7 @@ class WeeklyPlanTaskAssistantService implements WeeklyPlanTaskAssistantServiceIn
 
         if ($captureType === CaptureType::Product) {
             return WeeklyPlanTaskGrnRecord::query()
-                ->with('products.rawMaterial')
+                ->with(['products.rawMaterial', 'products.recipient'])
                 ->whereIn('weekly_plan_task_id', $tasks->pluck('id')->all())
                 ->orderBy('created_at')
                 ->orderBy('id')
@@ -323,7 +323,7 @@ class WeeklyPlanTaskAssistantService implements WeeklyPlanTaskAssistantServiceIn
         };
 
         return $model::query()
-            ->with($captureType === CaptureType::Product ? ['user', 'rawMaterial'] : 'user')
+            ->with($captureType === CaptureType::Product ? ['user', 'rawMaterial', 'recipient'] : 'user')
             ->whereIn('weekly_plan_task_id', $taskIds)
             ->orderBy('created_at')
             ->orderBy('id');
@@ -368,7 +368,7 @@ class WeeklyPlanTaskAssistantService implements WeeklyPlanTaskAssistantServiceIn
             ->with(self::TASK_RELATIONS)
             ->withSum('performanceRecords', 'net_weight')
             ->withSum('lotRecords', 'trimmed_lbs')
-            ->withSum('productRecords', 'trimmed_lbs')
+            ->withSum('productRecords', 'net_weight')
             ->withSum('timeouts', 'duration_hours');
 
         if (filled($filters['weekly_plan_id'] ?? null)) {

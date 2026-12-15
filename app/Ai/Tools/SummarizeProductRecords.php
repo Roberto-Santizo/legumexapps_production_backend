@@ -24,8 +24,8 @@ class SummarizeProductRecords implements Tool
     public function description(): Stringable|string
     {
         return 'Resume las tomas por producto (familia product) de una tarea (task_id) o de las tareas que cumplen los filtros, nunca ambos. '
-            .'Devuelve libras planificadas, producidas (Σ recortadas) y % de avance; records_count = GRN registrados; totales de MP aplicada, recortadas, rechazo y empacadas; '
-            .'recovery_pct = Σ recortadas / Σ MP aplicada × 100 y rejection_pct = Σ rechazo / Σ MP aplicada × 100 (ponderados); grupos por materia prima (raw_material_id, code, product_name, MP asignada, recortadas, rechazo, empacado y sus %); '
+            .'Devuelve libras planificadas, producidas (Σ peso neto de los productos, trimmed_lbs) y % de avance; records_count = GRN registrados; totales de MP aplicada y peso neto (trimmed_lbs); '
+            .'recovery_pct = Σ peso neto / Σ MP aplicada × 100 (ponderado); grupos por materia prima (raw_material_id, code, product_name, MP asignada, peso neto como trimmed_lbs y recovery_pct); '
             .'y, con filtros, desglose por tarea (by_task). Usa siempre esta tool para totales y porcentajes.';
     }
 

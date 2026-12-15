@@ -56,7 +56,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
         $query->with(['performance', 'performance.sku', 'performance.line', 'performance.positions', 'openTimeout']);
         $query->withSum('performanceRecords', 'net_weight');
         $query->withSum('lotRecords', 'trimmed_lbs');
-        $query->withSum('productRecords', 'trimmed_lbs');
+        $query->withSum('productRecords', 'net_weight');
         $query->withSum('timeouts', 'duration_hours');
 
         if ($request->query('weeklyPlanId')) {
@@ -107,7 +107,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
             ->withSum('performanceRecords', 'boxes')
             ->withSum('lotRecords', 'trimmed_lbs')
             ->withSum('lotRecords', 'intake_lbs')
-            ->withSum('productRecords', 'trimmed_lbs')
+            ->withSum('productRecords', 'net_weight')
             ->withSum('timeouts', 'duration_hours')
             ->find($id);
         if (! $weeklyPlanTask) {
@@ -227,7 +227,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
             return $newTaskIds;
         });
 
-        return WeeklyPlanTask::whereIn('id', $newTaskIds)->with(['performance.sku', 'performance.line', 'performance.positions', 'openTimeout'])->withSum('performanceRecords', 'net_weight')->withSum('lotRecords', 'trimmed_lbs')->withSum('productRecords', 'trimmed_lbs')->withSum('timeouts', 'duration_hours')->get();
+        return WeeklyPlanTask::whereIn('id', $newTaskIds)->with(['performance.sku', 'performance.line', 'performance.positions', 'openTimeout'])->withSum('performanceRecords', 'net_weight')->withSum('lotRecords', 'trimmed_lbs')->withSum('productRecords', 'net_weight')->withSum('timeouts', 'duration_hours')->get();
     }
 
     /**
@@ -486,7 +486,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
         }
 
         if ($captureType === CaptureType::Product) {
-            $task->grnRecords->load(['products' => fn ($query) => $query->orderBy('id'), 'products.rawMaterial']);
+            $task->grnRecords->load(['products' => fn ($query) => $query->orderBy('id'), 'products.rawMaterial', 'products.recipient']);
         }
 
         return $task;
@@ -517,7 +517,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
         return $task->fresh(['performance.sku.client', 'performance.line', 'openTimeout'])
             ->loadSum('performanceRecords', 'net_weight')
             ->loadSum('lotRecords', 'trimmed_lbs')
-            ->loadSum('productRecords', 'trimmed_lbs')
+            ->loadSum('productRecords', 'net_weight')
             ->loadSum('timeouts', 'duration_hours');
     }
 }

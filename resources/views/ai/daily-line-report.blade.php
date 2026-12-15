@@ -25,7 +25,7 @@ El guion empieza con el nombre de la línea y la fecha, por ejemplo: "Resumen de
 2. El KPI de la familia:
    - `pallet`: desecho y sobredosificación.
    - `lot`: recuperación y sobremadurez.
-   - `product`: recuperación y rechazo.
+   - `product`: recuperación (peso neto / MP aplicada).
 3. Las observaciones de las tareas, resumidas. Si no hay, no las menciones.
 
 No menciones tiempos muertos, plan contra real, porcentaje de avance ni ids de tareas.

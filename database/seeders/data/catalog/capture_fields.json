@@ -283,8 +283,8 @@
         "options": null
     },
     {
-        "key": "trimmed_lbs",
-        "label": "Libras recortadas",
+        "key": "gross_weight",
+        "label": "Peso bruto",
         "data_type": "number",
         "capture_type": "product",
         "is_system": true,
@@ -293,9 +293,9 @@
         "options": null
     },
     {
-        "key": "rejected_lbs",
-        "label": "Rechazo",
-        "data_type": "number",
+        "key": "recipient_id",
+        "label": "Recipiente",
+        "data_type": "integer",
         "capture_type": "product",
         "is_system": true,
         "is_calculated": false,
@@ -303,9 +303,9 @@
         "options": null
     },
     {
-        "key": "packed_lbs",
-        "label": "Empacado",
-        "data_type": "number",
+        "key": "recipient_qty",
+        "label": "Cantidad de recipientes",
+        "data_type": "integer",
         "capture_type": "product",
         "is_system": true,
         "is_calculated": false,
@@ -313,28 +313,16 @@
         "options": null
     },
     {
-        "key": "recovery_pct",
-        "label": "% Recuperación",
+        "key": "net_weight",
+        "label": "Peso neto",
         "data_type": "number",
         "capture_type": "product",
         "is_system": true,
         "is_calculated": true,
         "depends_on": [
-            "trimmed_lbs",
-            "applied_raw_lbs"
-        ],
-        "options": null
-    },
-    {
-        "key": "rejection_pct",
-        "label": "% Rechazo",
-        "data_type": "number",
-        "capture_type": "product",
-        "is_system": true,
-        "is_calculated": true,
-        "depends_on": [
-            "rejected_lbs",
-            "applied_raw_lbs"
+            "gross_weight",
+            "recipient_id",
+            "recipient_qty"
         ],
         "options": null
     },

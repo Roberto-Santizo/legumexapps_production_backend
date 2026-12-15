@@ -10,8 +10,9 @@ class ProductSummaryCalculator
 {
     /**
      * Summarize the GRN records of a product task: the TOTAL row of the GRN table and the production by raw material.
-     * The applied raw material of each GRN is split among its products proportionally to their trimmed pounds,
-     * or in equal parts when the GRN has no trimmed pounds. Percentages use a 0-100 scale.
+     * The trimmed pounds of a product are its net weight. The applied raw material of each GRN is split among its
+     * products proportionally to their net weight, or in equal parts when the GRN has no net weight. Rejected and
+     * packed pounds are no longer captured, so they stay null. Percentages use a 0-100 scale.
      *
      * @param  Collection<int, WeeklyPlanTaskGrnRecord>  $grnRecords  with products.rawMaterial
      * @return array{totals: array<string, ?float>, byRawMaterial: array<int, array<string, mixed>>}
@@ -59,9 +60,7 @@ class ProductSummaryCalculator
                 $products = $rawMaterialRows->pluck('product');
 
                 $appliedRawLbs = (float) $rawMaterialRows->sum('applied_raw_lbs');
-                $trimmedLbs = $this->sum($products->pluck('trimmed_lbs'));
-                $rejectedLbs = $this->sum($products->pluck('rejected_lbs'));
-                $packedLbs = $this->sum($products->pluck('packed_lbs'));
+                $trimmedLbs = $this->sum($products->pluck('net_weight'));
 
                 return [
                     'raw_material_id' => $rawMaterial?->id,
@@ -70,10 +69,10 @@ class ProductSummaryCalculator
                     'applied_raw_lbs' => $appliedRawLbs,
                     'trimmed_lbs' => $trimmedLbs,
                     'recovery_pct' => $this->percentage($trimmedLbs, $appliedRawLbs),
-                    'rejected_lbs' => $rejectedLbs,
-                    'rejection_pct' => $this->percentage($rejectedLbs, $appliedRawLbs),
-                    'packed_lbs' => $packedLbs,
-                    'packed_recovery_pct' => $this->percentage($packedLbs, $trimmedLbs),
+                    'rejected_lbs' => null,
+                    'rejection_pct' => null,
+                    'packed_lbs' => null,
+                    'packed_recovery_pct' => null,
                 ];
             })
             ->sortBy('product_name')
@@ -90,12 +89,12 @@ class ProductSummaryCalculator
     {
         $products = $grnRecord->products;
         $appliedRawLbs = (float) ($grnRecord->applied_raw_lbs ?? 0);
-        $trimmedLbs = (float) $products->sum(fn (WeeklyPlanTaskProductRecord $product) => (float) ($product->trimmed_lbs ?? 0));
+        $netWeight = (float) $products->sum(fn (WeeklyPlanTaskProductRecord $product) => (float) ($product->net_weight ?? 0));
 
         return $products->map(fn (WeeklyPlanTaskProductRecord $product) => [
             'product' => $product,
-            'applied_raw_lbs' => $trimmedLbs > 0
-                ? $appliedRawLbs * (float) ($product->trimmed_lbs ?? 0) / $trimmedLbs
+            'applied_raw_lbs' => $netWeight > 0
+                ? $appliedRawLbs * (float) ($product->net_weight ?? 0) / $netWeight
                 : $appliedRawLbs / $products->count(),
         ]);
     }
