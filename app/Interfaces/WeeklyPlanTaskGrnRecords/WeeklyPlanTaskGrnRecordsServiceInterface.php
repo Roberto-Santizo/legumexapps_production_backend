@@ -18,6 +18,19 @@ interface WeeklyPlanTaskGrnRecordsServiceInterface
     public function deleteWeeklyPlanTaskGrnRecordById(string $id);
 
     /**
+     * Close the GRN capturing its applied raw material and rejected pounds; after closing, the GRN and its products
+     * can only be modified with the weekly-plan-task-grn-records.update permission.
+     */
+    public function closeWeeklyPlanTaskGrnRecordById(array $data, string $id);
+
+    /**
+     * An open GRN (and its products) can be modified with weekly-plan-tasks.execute while its task is in progress; a
+     * closed one only with the
+     * weekly-plan-task-grn-records.update permission, whatever the task status.
+     */
+    public function ensureCanModify(WeeklyPlanTaskGrnRecord $grnRecord): void;
+
+    /**
      * Recalculate the percentages of every product of the GRN and the GRN aggregates.
      */
     public function recalculateGrnRecord(WeeklyPlanTaskGrnRecord $grnRecord): void;

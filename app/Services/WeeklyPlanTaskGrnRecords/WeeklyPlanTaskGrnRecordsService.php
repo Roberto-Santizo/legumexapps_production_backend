@@ -6,6 +6,7 @@ use App\Calculators\ProductCalculator;
 use App\Calculators\ProductSummaryCalculator;
 use App\Enums\CaptureType;
 use App\Errors\BadRequestError;
+use App\Errors\ForbiddenError;
 use App\Errors\NotFoundError;
 use App\Interfaces\WeeklyPlanTaskGrnRecords\WeeklyPlanTaskGrnRecordsServiceInterface;
 use App\Interfaces\WeeklyPlanTasks\WeeklyPlanTasksServiceInterface;
@@ -19,7 +20,7 @@ use Override;
 
 class WeeklyPlanTaskGrnRecordsService implements WeeklyPlanTaskGrnRecordsServiceInterface
 {
-    private const RELATIONS = ['user', 'products.rawMaterial', 'products.recipient', 'products.user'];
+    private const RELATIONS = ['user', 'closedBy', 'products.rawMaterial', 'products.recipient', 'products.user'];
 
     public function __construct(
         private WeeklyPlanTasksServiceInterface $weeklyPlanTasksService,
@@ -38,6 +39,7 @@ class WeeklyPlanTaskGrnRecordsService implements WeeklyPlanTaskGrnRecordsService
 
         return WeeklyPlanTaskGrnRecord::with([
             'user',
+            'closedBy',
             'products' => fn ($query) => $query->orderBy('created_at'),
             'products.rawMaterial',
             'products.recipient',
@@ -84,15 +86,21 @@ class WeeklyPlanTaskGrnRecordsService implements WeeklyPlanTaskGrnRecordsService
     {
         $grnRecord = $this->getWeeklyPlanTaskGrnRecordById($id);
         $task = $grnRecord->task;
-        $this->ensureTaskInProgress($task);
+        $this->ensureCanModify($grnRecord);
         $this->weeklyPlanTasksService->getCaptureLineFields($task, CaptureType::Product);
 
+        if (! $grnRecord->isClosed() && Arr::hasAny($data, WeeklyPlanTaskGrnRecord::CLOSING_KEYS)) {
+            throw new BadRequestError('La MP aplicada y el rechazo se capturan al cerrar el GRN');
+        }
+
+        $keys = [...WeeklyPlanTaskGrnRecord::SYSTEM_KEYS, ...WeeklyPlanTaskGrnRecord::CLOSING_KEYS];
         $columns = [
-            ...$grnRecord->only(WeeklyPlanTaskGrnRecord::SYSTEM_KEYS),
-            ...Arr::only($data, WeeklyPlanTaskGrnRecord::SYSTEM_KEYS),
+            ...$grnRecord->only($keys),
+            ...Arr::only($data, $keys),
         ];
         $this->ensureGrnIsAvailable($task, $columns['grn'] ?? null, $grnRecord->id);
         $this->ensureAppliedRawLbsWithinIntake($columns);
+        $this->ensureRejectedWithinAppliedRawLbs($columns);
         $this->ensureProductsWithinAppliedRawLbs($grnRecord->products->all(), $columns['applied_raw_lbs'] ?? null);
 
         DB::transaction(function () use ($grnRecord, $columns) {
@@ -111,7 +119,7 @@ class WeeklyPlanTaskGrnRecordsService implements WeeklyPlanTaskGrnRecordsService
     public function deleteWeeklyPlanTaskGrnRecordById(string $id)
     {
         $grnRecord = $this->getWeeklyPlanTaskGrnRecordById($id);
-        $this->ensureTaskInProgress($grnRecord->task);
+        $this->ensureCanModify($grnRecord);
 
         DB::transaction(fn () => $grnRecord->delete());
 
@@ -119,11 +127,63 @@ class WeeklyPlanTaskGrnRecordsService implements WeeklyPlanTaskGrnRecordsService
     }
 
     #[Override]
+    public function closeWeeklyPlanTaskGrnRecordById(array $data, string $id)
+    {
+        $grnRecord = $this->getWeeklyPlanTaskGrnRecordById($id);
+
+        if ($grnRecord->isClosed()) {
+            throw new BadRequestError('El registro GRN ya está cerrado');
+        }
+
+        $this->ensureTaskInProgress($grnRecord->task);
+
+        $columns = [
+            ...$grnRecord->only(WeeklyPlanTaskGrnRecord::SYSTEM_KEYS),
+            ...Arr::only($data, WeeklyPlanTaskGrnRecord::CLOSING_KEYS),
+        ];
+        $this->ensureAppliedRawLbsWithinIntake($columns);
+        $this->ensureRejectedWithinAppliedRawLbs($columns);
+        $this->ensureProductsWithinAppliedRawLbs($grnRecord->products->all(), $columns['applied_raw_lbs']);
+
+        DB::transaction(function () use ($grnRecord, $columns) {
+            $grnRecord->update([
+                'applied_raw_lbs' => $columns['applied_raw_lbs'],
+                'rejected_lbs' => $columns['rejected_lbs'],
+                ...$this->productCalculator->calculateGrn($columns),
+                'closed_at' => now(),
+                'closed_by' => auth()->user()->id,
+            ]);
+
+            $this->recalculateGrnRecord($grnRecord);
+        });
+
+        return $grnRecord->refresh()->load(self::RELATIONS);
+    }
+
+    #[Override]
+    public function ensureCanModify(WeeklyPlanTaskGrnRecord $grnRecord): void
+    {
+        if (! $grnRecord->isClosed()) {
+            if (! auth()->user()->hasAnyPermission('weekly-plan-tasks.execute')) {
+                throw new ForbiddenError('No tiene permisos para acceder a este recurso');
+            }
+
+            $this->ensureTaskInProgress($grnRecord->task);
+
+            return;
+        }
+
+        if (! auth()->user()->hasAnyPermission('weekly-plan-task-grn-records.update')) {
+            throw new ForbiddenError('El registro GRN está cerrado, no tiene permisos para modificarlo');
+        }
+    }
+
+    #[Override]
     public function recalculateGrnRecord(WeeklyPlanTaskGrnRecord $grnRecord): void
     {
         $products = $grnRecord->products()->get()->map(fn (WeeklyPlanTaskProductRecord $product) => $product->only(WeeklyPlanTaskProductRecord::SYSTEM_KEYS));
 
-        $grnRecord->update($this->productCalculator->aggregateGrn($products->all(), $grnRecord->applied_raw_lbs));
+        $grnRecord->update($this->productCalculator->aggregateGrn($products->all(), $grnRecord->applied_raw_lbs, $grnRecord->rejected_lbs));
     }
 
     #[Override]
@@ -145,12 +205,12 @@ class WeeklyPlanTaskGrnRecordsService implements WeeklyPlanTaskGrnRecordsService
     }
 
     /**
-     * GRN records can only be registered, modified or deleted while the task is in progress.
+     * GRN records and their products can only be registered, modified or deleted while the task is in progress.
      */
     private function ensureTaskInProgress(WeeklyPlanTask $task): void
     {
         if ($task->status != WeeklyPlanTask::STATUS_IN_PROGRESS) {
-            throw new BadRequestError('Solo se pueden registrar GRN en una tarea en progreso');
+            throw new BadRequestError('Solo se pueden registrar GRN y productos en una tarea en progreso');
         }
     }
 
@@ -183,6 +243,19 @@ class WeeklyPlanTaskGrnRecordsService implements WeeklyPlanTaskGrnRecordsService
 
         if ($intakeLbs !== null && $appliedRawLbs !== null && (float) $appliedRawLbs > (float) $intakeLbs) {
             throw new BadRequestError('La MP aplicada no puede superar el peso de ingreso');
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $columns
+     */
+    private function ensureRejectedWithinAppliedRawLbs(array $columns): void
+    {
+        $appliedRawLbs = $columns['applied_raw_lbs'] ?? null;
+        $rejectedLbs = $columns['rejected_lbs'] ?? null;
+
+        if ($appliedRawLbs !== null && $rejectedLbs !== null && (float) $rejectedLbs > (float) $appliedRawLbs) {
+            throw new BadRequestError('El rechazo no puede superar la MP aplicada');
         }
     }
 

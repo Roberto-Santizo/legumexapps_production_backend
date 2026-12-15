@@ -21,6 +21,20 @@ class User extends Authenticatable implements JWTSubject
         return $this->hasMany(UserPermission::class);
     }
 
+    /**
+     * Admins have every permission; any other user needs at least one of the given permissions.
+     */
+    public function hasAnyPermission(string ...$names): bool
+    {
+        if ($this->role === 'admin') {
+            return true;
+        }
+
+        return $this->permissions()
+            ->whereHas('permission', fn ($query) => $query->whereIn('name', $names))
+            ->exists();
+    }
+
     public function getJWTIdentifier()
     {
         return $this->getKey();

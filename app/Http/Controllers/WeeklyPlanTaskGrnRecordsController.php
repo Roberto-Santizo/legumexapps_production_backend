@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ResponseHandler;
+use App\Http\Requests\WeeklyPlanTaskGrnRecords\CloseWeeklyPlanTaskGrnRecordRequest;
 use App\Http\Requests\WeeklyPlanTaskGrnRecords\CreateWeeklyPlanTaskGrnRecordRequest;
 use App\Http\Requests\WeeklyPlanTaskGrnRecords\UpdateWeeklyPlanTaskGrnRecordRequest;
 use App\Http\Resources\WeeklyPlanTaskGrnRecords\WeeklyPlanTaskGrnRecordResource;
@@ -35,7 +36,7 @@ class WeeklyPlanTaskGrnRecordsController extends Controller
             $data = $request->validated();
             $grnRecord = $service->createWeeklyPlanTaskGrnRecord($data);
 
-            return ResponseHandler::success(new WeeklyPlanTaskGrnRecordResource($grnRecord->load(['user', 'products'])), 'Registro GRN Creado Correctamente', 201);
+            return ResponseHandler::success(new WeeklyPlanTaskGrnRecordResource($grnRecord->load(['user', 'closedBy', 'products'])), 'Registro GRN Creado Correctamente', 201);
         } catch (\Throwable $th) {
             return ResponseHandler::error($th);
         }
@@ -79,6 +80,21 @@ class WeeklyPlanTaskGrnRecordsController extends Controller
             $service->deleteWeeklyPlanTaskGrnRecordById($id);
 
             return ResponseHandler::success(null, 'Registro GRN Eliminado Correctamente', 200);
+        } catch (\Throwable $th) {
+            return ResponseHandler::error($th);
+        }
+    }
+
+    /**
+     * Close the GRN capturing its applied raw material and rejected pounds.
+     */
+    public function close(CloseWeeklyPlanTaskGrnRecordRequest $request, string $id, WeeklyPlanTaskGrnRecordsServiceInterface $service)
+    {
+        try {
+            $data = $request->validated();
+            $grnRecord = $service->closeWeeklyPlanTaskGrnRecordById($data, $id);
+
+            return ResponseHandler::success(new WeeklyPlanTaskGrnRecordResource($grnRecord), 'Registro GRN Cerrado Correctamente', 200);
         } catch (\Throwable $th) {
             return ResponseHandler::error($th);
         }

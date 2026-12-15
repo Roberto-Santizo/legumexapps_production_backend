@@ -58,22 +58,22 @@ class ProductCalculator
 
     /**
      * Aggregate the products of a GRN: the trimmed pounds of the GRN are the sum of the net weight of its products
-     * (null when no product has a value) and the recovery is that sum against the applied raw material. Products no
-     * longer capture rejected or packed pounds, so those GRN columns stay null.
+     * (null when no product has a value) and the recovery is that sum against the applied raw material. The rejected
+     * pounds are captured when the GRN is closed, so they are not overwritten here; the rejection is them against the
+     * applied raw material. Products no longer capture packed pounds, so that GRN column stays null.
      *
      * @param  array<int, array<string, mixed>>  $products  product columns already calculated
-     * @return array{trimmed_lbs: ?float, rejected_lbs: null, packed_lbs: null, recovery_pct: ?float, rejection_pct: null}
+     * @return array{trimmed_lbs: ?float, packed_lbs: null, recovery_pct: ?float, rejection_pct: ?float}
      */
-    public function aggregateGrn(array $products, ?float $appliedRawLbs): array
+    public function aggregateGrn(array $products, ?float $appliedRawLbs, ?float $rejectedLbs = null): array
     {
         $trimmedLbs = $this->sum($products, 'net_weight');
 
         return [
             'trimmed_lbs' => $trimmedLbs,
-            'rejected_lbs' => null,
             'packed_lbs' => null,
             'recovery_pct' => $this->percentage($trimmedLbs, $appliedRawLbs),
-            'rejection_pct' => null,
+            'rejection_pct' => $this->percentage($rejectedLbs, $appliedRawLbs),
         ];
     }
 

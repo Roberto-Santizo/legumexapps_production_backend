@@ -38,14 +38,18 @@ Route::middleware('jwt.auth')->group(function () {
         ->only(['index', 'show'])->middleware('permission:weekly-plan-tasks.view');
     Route::apiResource('/weekly-plan-task-grn-records', WeeklyPlanTaskGrnRecordsController::class)
         ->parameters(['weekly-plan-task-grn-records' => 'id'])
-        ->except(['index', 'show'])->middleware('permission:weekly-plan-tasks.execute');
+        ->only(['store'])->middleware('permission:weekly-plan-tasks.execute');
+    // A closed GRN (and its products) is only modified with weekly-plan-task-grn-records.update, checked in the service.
+    Route::apiResource('/weekly-plan-task-grn-records', WeeklyPlanTaskGrnRecordsController::class)
+        ->parameters(['weekly-plan-task-grn-records' => 'id'])
+        ->only(['update', 'destroy'])->middleware('permission:weekly-plan-tasks.execute,weekly-plan-task-grn-records.update');
 
     Route::apiResource('/weekly-plan-task-product-records', WeeklyPlanTaskProductRecordsController::class)
         ->parameters(['weekly-plan-task-product-records' => 'id'])
         ->only(['index', 'show'])->middleware('permission:weekly-plan-tasks.view');
     Route::apiResource('/weekly-plan-task-product-records', WeeklyPlanTaskProductRecordsController::class)
         ->parameters(['weekly-plan-task-product-records' => 'id'])
-        ->except(['index', 'show'])->middleware('permission:weekly-plan-tasks.execute');
+        ->only(['store', 'update', 'destroy'])->middleware('permission:weekly-plan-tasks.execute,weekly-plan-task-grn-records.update');
 });
 
 // FUNCTIONALITYS
@@ -55,6 +59,7 @@ Route::middleware('jwt.auth')->group(function () {
     Route::get('/weekly-plan-tasks/{id}/packingMaterialItems', [WeeklyPlanTasksController::class, 'packingMaterialItems'])->middleware('permission:weekly-plan-tasks.view');
     Route::get('/weekly-plan-tasks/{id}/packingMaterialReturnItems', [WeeklyPlanTasksController::class, 'packingMaterialReturnItems'])->middleware('permission:weekly-plan-tasks.view');
     Route::post('/weekly-plan-tasks/{id}/packingMaterialReturn', [PackingMaterialTransactionsController::class, 'createReturn'])->middleware('permission:packing-material-transactions.manage');
+    Route::post('/weekly-plan-task-grn-records/{id}/close', [WeeklyPlanTaskGrnRecordsController::class, 'close'])->middleware('permission:weekly-plan-tasks.execute');
     Route::get('/weekly-plan-tasks/{id}/productSummary', [WeeklyPlanTaskGrnRecordsController::class, 'productSummary'])->middleware('permission:weekly-plan-tasks.view');
     Route::get('/weekly-plan-tasks/{id}/exportTemplate', [WeeklyPlanTasksController::class, 'exportTemplate'])->middleware('permission:weekly-plan-tasks.production-control');
     Route::post('/weekly-plan-tasks/{id}/start', [WeeklyPlanTasksController::class, 'start'])->middleware('permission:weekly-plan-tasks.execute');

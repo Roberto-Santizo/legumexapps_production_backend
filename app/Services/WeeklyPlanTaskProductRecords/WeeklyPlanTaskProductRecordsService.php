@@ -11,7 +11,6 @@ use App\Interfaces\WeeklyPlanTaskProductRecords\WeeklyPlanTaskProductRecordsServ
 use App\Interfaces\WeeklyPlanTasks\WeeklyPlanTasksServiceInterface;
 use App\Models\LineField;
 use App\Models\Recipient;
-use App\Models\WeeklyPlanTask;
 use App\Models\WeeklyPlanTaskGrnRecord;
 use App\Models\WeeklyPlanTaskProductRecord;
 use Illuminate\Http\Request;
@@ -48,7 +47,7 @@ class WeeklyPlanTaskProductRecordsService implements WeeklyPlanTaskProductRecord
     {
         $grnRecord = $this->weeklyPlanTaskGrnRecordsService->getWeeklyPlanTaskGrnRecordById($data['weekly_plan_task_grn_record_id']);
         $task = $grnRecord->task;
-        $this->ensureTaskInProgress($task);
+        $this->weeklyPlanTaskGrnRecordsService->ensureCanModify($grnRecord);
         $lineFields = $this->weeklyPlanTasksService->getCaptureLineFields($task, CaptureType::Product);
 
         $columns = Arr::only($data['values'], WeeklyPlanTaskProductRecord::SYSTEM_KEYS);
@@ -90,7 +89,7 @@ class WeeklyPlanTaskProductRecordsService implements WeeklyPlanTaskProductRecord
         $product = $this->getWeeklyPlanTaskProductRecordById($id);
         $grnRecord = $product->grnRecord;
         $task = $product->task;
-        $this->ensureTaskInProgress($task);
+        $this->weeklyPlanTaskGrnRecordsService->ensureCanModify($grnRecord);
         $lineFields = $this->weeklyPlanTasksService->getCaptureLineFields($task, CaptureType::Product);
 
         $columns = [
@@ -122,7 +121,7 @@ class WeeklyPlanTaskProductRecordsService implements WeeklyPlanTaskProductRecord
     {
         $product = $this->getWeeklyPlanTaskProductRecordById($id);
         $grnRecord = $product->grnRecord;
-        $this->ensureTaskInProgress($product->task);
+        $this->weeklyPlanTaskGrnRecordsService->ensureCanModify($grnRecord);
 
         DB::transaction(function () use ($product, $grnRecord) {
             $product->delete();
@@ -131,16 +130,6 @@ class WeeklyPlanTaskProductRecordsService implements WeeklyPlanTaskProductRecord
         });
 
         return true;
-    }
-
-    /**
-     * Products can only be registered, modified or deleted while the task is in progress.
-     */
-    private function ensureTaskInProgress(WeeklyPlanTask $task): void
-    {
-        if ($task->status != WeeklyPlanTask::STATUS_IN_PROGRESS) {
-            throw new BadRequestError('Solo se pueden registrar productos en una tarea en progreso');
-        }
     }
 
     /**

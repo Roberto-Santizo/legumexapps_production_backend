@@ -6,7 +6,7 @@ use App\Enums\CaptureFieldDataType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
-#[Fillable(['weekly_plan_task_id', 'user_id', 'entry_date', 'grn', 'intake_lbs', 'applied_raw_lbs', 'grn_balance', 'trimmed_lbs', 'rejected_lbs', 'packed_lbs', 'recovery_pct', 'rejection_pct', 'observations'])]
+#[Fillable(['weekly_plan_task_id', 'user_id', 'entry_date', 'grn', 'intake_lbs', 'applied_raw_lbs', 'grn_balance', 'trimmed_lbs', 'rejected_lbs', 'packed_lbs', 'recovery_pct', 'rejection_pct', 'observations', 'closed_at', 'closed_by'])]
 class WeeklyPlanTaskGrnRecord extends Model
 {
     /**
@@ -36,13 +36,28 @@ class WeeklyPlanTaskGrnRecord extends Model
         'observations' => ['label' => 'Observaciones', 'data_type' => CaptureFieldDataType::Text, 'is_calculated' => false],
     ];
 
+    /**
+     * Fields captured when the GRN is closed; after closing they can only be edited with the
+     * weekly-plan-task-grn-records.update permission.
+     */
+    public const CLOSING_KEYS = [
+        'applied_raw_lbs',
+        'rejected_lbs',
+    ];
+
     public const LEVEL_HEADER = 'header';
 
     public const LEVEL_ITEM = 'item';
 
     protected $casts = [
         'entry_date' => 'date',
+        'closed_at' => 'datetime',
     ];
+
+    public function isClosed(): bool
+    {
+        return $this->closed_at !== null;
+    }
 
     /**
      * Level of a capture field key in a product line: header (GRN) or item (product, custom fields included).
@@ -60,6 +75,11 @@ class WeeklyPlanTaskGrnRecord extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function closedBy()
+    {
+        return $this->belongsTo(User::class, 'closed_by');
     }
 
     public function products()

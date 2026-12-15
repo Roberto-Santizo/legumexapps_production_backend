@@ -7,7 +7,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * Partial update of the fixed GRN (header) fields: omitted fields keep their value; the required ones can not be cleared
- * (applied_raw_lbs and observations can be set to null).
+ * (observations can be set to null). applied_raw_lbs and rejected_lbs are only accepted once the GRN is closed.
  */
 class UpdateWeeklyPlanTaskGrnRecordRequest extends FormRequest
 {
@@ -30,7 +30,8 @@ class UpdateWeeklyPlanTaskGrnRecordRequest extends FormRequest
             'entry_date' => ['sometimes', 'required', 'date_format:Y-m-d'],
             'grn' => ['sometimes', 'required', 'string', 'max:50'],
             'intake_lbs' => ['sometimes', 'required', 'numeric', 'min:0'],
-            'applied_raw_lbs' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'applied_raw_lbs' => ['sometimes', 'required', 'numeric', 'min:0'],
+            'rejected_lbs' => ['sometimes', 'required', 'numeric', 'min:0'],
             'grn_balance' => ['prohibited'],
             'observations' => ['sometimes', 'nullable', 'string', 'max:500'],
         ];
@@ -50,8 +51,13 @@ class UpdateWeeklyPlanTaskGrnRecordRequest extends FormRequest
             'intake_lbs.numeric' => 'El peso en libras al ingreso debe ser un valor numérico.',
             'intake_lbs.min' => 'El peso en libras al ingreso debe ser mayor o igual a 0.',
 
+            'applied_raw_lbs.required' => 'La MP aplicada es obligatoria.',
             'applied_raw_lbs.numeric' => 'La MP aplicada debe ser un valor numérico.',
             'applied_raw_lbs.min' => 'La MP aplicada debe ser mayor o igual a 0.',
+
+            'rejected_lbs.required' => 'El rechazo es obligatorio.',
+            'rejected_lbs.numeric' => 'El rechazo debe ser un valor numérico.',
+            'rejected_lbs.min' => 'El rechazo debe ser mayor o igual a 0.',
 
             'grn_balance.prohibited' => 'El saldo es calculado y no se puede enviar.',
 
