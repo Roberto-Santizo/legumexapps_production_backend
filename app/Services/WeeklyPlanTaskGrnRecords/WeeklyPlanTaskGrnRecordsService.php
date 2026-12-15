@@ -54,15 +54,15 @@ class WeeklyPlanTaskGrnRecordsService implements WeeklyPlanTaskGrnRecordsService
     {
         $task = $this->weeklyPlanTasksService->getWeeklyPlanTaskById($data['weekly_plan_task_id']);
         $this->ensureTaskInProgress($task);
-        $lineFields = $this->weeklyPlanTasksService->getCaptureLineFields($task, CaptureType::Product);
+        $this->weeklyPlanTasksService->getCaptureLineFields($task, CaptureType::Product);
 
-        $columns = Arr::only($data['values'], WeeklyPlanTaskGrnRecord::SYSTEM_KEYS);
+        $columns = Arr::only($data, WeeklyPlanTaskGrnRecord::SYSTEM_KEYS);
         $this->ensureGrnIsAvailable($task, $columns['grn'] ?? null);
         $this->ensureAppliedRawLbsWithinIntake($columns);
 
         return DB::transaction(fn () => WeeklyPlanTaskGrnRecord::create([
             ...$columns,
-            ...$this->productCalculator->calculateGrn($columns, $this->assignedKeys($lineFields)),
+            ...$this->productCalculator->calculateGrn($columns),
             'weekly_plan_task_id' => $task->id,
             'user_id' => auth()->user()->id,
         ]));
@@ -86,20 +86,20 @@ class WeeklyPlanTaskGrnRecordsService implements WeeklyPlanTaskGrnRecordsService
         $grnRecord = $this->getWeeklyPlanTaskGrnRecordById($id);
         $task = $grnRecord->task;
         $this->ensureTaskInProgress($task);
-        $lineFields = $this->weeklyPlanTasksService->getCaptureLineFields($task, CaptureType::Product);
+        $this->weeklyPlanTasksService->getCaptureLineFields($task, CaptureType::Product);
 
         $columns = [
             ...$grnRecord->only(WeeklyPlanTaskGrnRecord::SYSTEM_KEYS),
-            ...Arr::only($data['values'], WeeklyPlanTaskGrnRecord::SYSTEM_KEYS),
+            ...Arr::only($data, WeeklyPlanTaskGrnRecord::SYSTEM_KEYS),
         ];
         $this->ensureGrnIsAvailable($task, $columns['grn'] ?? null, $grnRecord->id);
         $this->ensureAppliedRawLbsWithinIntake($columns);
         $this->ensureProductsWithinAppliedRawLbs($grnRecord->products->all(), $columns['applied_raw_lbs'] ?? null);
 
-        DB::transaction(function () use ($grnRecord, $columns, $lineFields) {
+        DB::transaction(function () use ($grnRecord, $columns) {
             $grnRecord->update([
                 ...$columns,
-                ...$this->productCalculator->calculateGrn($columns, $this->assignedKeys($lineFields)),
+                ...$this->productCalculator->calculateGrn($columns),
             ]);
 
             $this->recalculateGrnRecord($grnRecord);

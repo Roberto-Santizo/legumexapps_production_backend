@@ -24,18 +24,18 @@ class ProductCalculator
     }
 
     /**
-     * Resolve the calculated fields of a GRN: the balance is the intake minus the applied raw material.
+     * Resolve the calculated fields of a GRN: the balance is the intake minus the applied raw material. The GRN fields
+     * are fixed by the model, so the balance does not depend on the line configuration.
      *
      * @param  array<string, mixed>  $grnValues  captured system values of the GRN
-     * @param  array<int, string>  $assignedKeys  keys assigned to the line
      * @return array{grn_balance: ?float}
      */
-    public function calculateGrn(array $grnValues, array $assignedKeys): array
+    public function calculateGrn(array $grnValues): array
     {
         $intakeLbs = $grnValues['intake_lbs'] ?? null;
         $appliedRawLbs = $grnValues['applied_raw_lbs'] ?? null;
 
-        $grnBalance = in_array('grn_balance', $assignedKeys, true) && $intakeLbs !== null && $appliedRawLbs !== null
+        $grnBalance = $intakeLbs !== null && $appliedRawLbs !== null
             ? (float) $intakeLbs - (float) $appliedRawLbs
             : null;
 

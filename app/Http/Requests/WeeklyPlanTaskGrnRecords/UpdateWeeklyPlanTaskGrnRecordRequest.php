@@ -2,18 +2,14 @@
 
 namespace App\Http\Requests\WeeklyPlanTaskGrnRecords;
 
-use App\Http\Requests\Shared\CaptureValueRules;
-use App\Models\WeeklyPlanTaskGrnRecord;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
+/**
+ * Partial update of the fixed GRN (header) fields: omitted fields keep their value; the required ones can not be cleared.
+ */
 class UpdateWeeklyPlanTaskGrnRecordRequest extends FormRequest
 {
-    /**
-     * @var array{rules: array<string, array<mixed>>, attributes: array<string, string>}|null
-     */
-    private ?array $captureValueRules = null;
-
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -29,45 +25,38 @@ class UpdateWeeklyPlanTaskGrnRecordRequest extends FormRequest
      */
     public function rules(): array
     {
-        $captureRules = $this->captureValueRules()['rules'];
-
         return [
-            ...$captureRules,
-            'values' => ['required', 'array', ...($captureRules['values'] ?? [])],
+            'entry_date' => ['sometimes', 'required', 'date_format:Y-m-d'],
+            'grn' => ['sometimes', 'required', 'string', 'max:50'],
+            'intake_lbs' => ['sometimes', 'required', 'numeric', 'min:0'],
+            'applied_raw_lbs' => ['sometimes', 'required', 'numeric', 'min:0'],
+            'grn_balance' => ['prohibited'],
+            'observations' => ['sometimes', 'nullable', 'string', 'max:500'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'values.required' => 'Los valores de la captura son obligatorios.',
-            'values.array' => 'Los valores de la captura deben ser un objeto.',
+            'entry_date.required' => 'La fecha de ingreso es obligatoria.',
+            'entry_date.date_format' => 'La fecha de ingreso debe tener el formato Y-m-d.',
 
-            ...CaptureValueRules::messages(),
+            'grn.required' => 'El GRN es obligatorio.',
+            'grn.string' => 'El GRN debe ser una cadena de texto.',
+            'grn.max' => 'El GRN no debe exceder 50 caracteres.',
+
+            'intake_lbs.required' => 'El peso en libras al ingreso es obligatorio.',
+            'intake_lbs.numeric' => 'El peso en libras al ingreso debe ser un valor numérico.',
+            'intake_lbs.min' => 'El peso en libras al ingreso debe ser mayor o igual a 0.',
+
+            'applied_raw_lbs.required' => 'La MP aplicada es obligatoria.',
+            'applied_raw_lbs.numeric' => 'La MP aplicada debe ser un valor numérico.',
+            'applied_raw_lbs.min' => 'La MP aplicada debe ser mayor o igual a 0.',
+
+            'grn_balance.prohibited' => 'El saldo es calculado y no se puede enviar.',
+
+            'observations.string' => 'Las observaciones deben ser una cadena de texto.',
+            'observations.max' => 'Las observaciones no deben exceder 500 caracteres.',
         ];
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    public function attributes(): array
-    {
-        return $this->captureValueRules()['attributes'];
-    }
-
-    /**
-     * Rules of the GRN level fields assigned to the record task line, see CaptureValueRules::forProductTask.
-     *
-     * @return array{rules: array<string, array<mixed>>, attributes: array<string, string>}
-     */
-    private function captureValueRules(): array
-    {
-        if ($this->captureValueRules === null) {
-            $recordId = $this->route('id');
-            $grnRecord = is_numeric($recordId) ? WeeklyPlanTaskGrnRecord::with('task.performance.line.lineFields.captureField')->find($recordId) : null;
-            $this->captureValueRules = CaptureValueRules::forProductTask($grnRecord?->task, WeeklyPlanTaskGrnRecord::LEVEL_HEADER, true);
-        }
-
-        return $this->captureValueRules;
     }
 }

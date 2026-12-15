@@ -3633,15 +3633,16 @@ paths:
       summary: Registrar GRN (registrador = usuario autenticado)
       description: |
         Solo tareas en status `4` (En Progreso) cuya línea es `capture_type = product`, tiene campos configurados
-        y tiene asignado `raw_material_id`. `values` solo acepta keys de nivel `header` de la línea
-        (`entry_date`, `grn`, `intake_lbs`, `applied_raw_lbs`, `observations`); los productos se agregan después
-        con `POST /weekly-plan-task-product-records`. "Hora inicio" = `created_at` (`start_time`).
+        y tiene asignado `raw_material_id`. Los campos del GRN son **fijos** (no dependen de la configuración de
+        la línea) y van planos en el body: `entry_date`, `grn`, `intake_lbs`, `applied_raw_lbs`, `observations`.
+        Los productos se agregan después con `POST /weekly-plan-task-product-records`.
+        "Hora inicio" = `created_at` (`start_time`).
 
-        Validación de `values` (`422`): mismas reglas por `data_type` que el resto de capturas; `grn` máx. 50;
-        numéricos de sistema `>= 0`. Una key de nivel `item` (ej. `trimmed_lbs`) →
-        `El campo {key} no está configurado para la línea`.
+        Validación (`422`, errores por campo): `entry_date` (`Y-m-d`), `grn` (máx. 50), `intake_lbs` y
+        `applied_raw_lbs` (numéricos `>= 0`) obligatorios; `observations` opcional (máx. 500); enviar
+        `grn_balance` → `El saldo es calculado y no se puede enviar.`
 
-        Calculado (si está asignado): `grn_balance` = `intake_lbs − applied_raw_lbs`. Los agregados
+        Calculado: `grn_balance` = `intake_lbs − applied_raw_lbs`. Los agregados
         (`trimmed_lbs`, `rejected_lbs`, `packed_lbs`, `recovery_pct`, `rejection_pct`) nacen en `null` y se
         recalculan con cada escritura de sus productos.
 
@@ -3697,8 +3698,9 @@ paths:
       tags: [WeeklyPlanTaskGrnRecords]
       summary: Actualizar GRN
       description: |
-        Mismas reglas que el `POST`, pero todas las keys de `values` son opcionales: las omitidas conservan su
-        valor y una key con `null` lo borra. Recalcula `grn_balance`, los porcentajes de **todos** sus productos
+        Mismas reglas que el `POST`, pero todos los campos son opcionales: los omitidos conservan su valor.
+        `entry_date`, `grn`, `intake_lbs` y `applied_raw_lbs` no se pueden vaciar; `observations: null` lo borra.
+        Recalcula `grn_balance`, los porcentajes de **todos** sus productos
         (cambia el denominador) y los agregados del GRN. También acepta `PATCH`.
 
         Errores `400`: los del `POST` y `Las libras recortadas y el rechazo de los productos no pueden superar la MP aplicada`
@@ -3710,13 +3712,13 @@ paths:
           application/json:
             schema:
               type: object
-              required: [values]
               properties:
-                values:
-                  type: object
-                  description: '`{ key: valor }` de los campos `header` asignados a la línea'
-                  additionalProperties: true
-                  examples: [{ applied_raw_lbs: 7500 }]
+                entry_date: { type: string, format: date }
+                grn: { type: string, maxLength: 50 }
+                intake_lbs: { type: number, minimum: 0 }
+                applied_raw_lbs: { type: number, minimum: 0 }
+                observations: { type: [string, 'null'], maxLength: 500 }
+              examples: [{ applied_raw_lbs: 7500 }]
       responses:
         '200': { $ref: '#/components/responses/NullData' }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -4632,9 +4634,10 @@ components:
           type: [string, 'null']
           enum: [header, item, null]
           description: |
-            Solo en líneas `product`: `header` = campo del GRN (`entry_date`, `grn`, `intake_lbs`, `applied_raw_lbs`,
-            `grn_balance`, `observations`); `item` = campo del producto (cualquier otra key, custom incluidos).
-            `null` en otras familias.
+            Solo en líneas `product`: `item` = campo del producto (formulario dinámico; cualquier key fuera de la
+            cabecera, custom incluidos); `header` = campo del GRN (`entry_date`, `grn`, `intake_lbs`,
+            `applied_raw_lbs`, `grn_balance`, `observations`), que es fijo del modelo: si está asignado a la línea se
+            ignora. `null` en otras familias.
     LineFieldInput:
       type: object
       required: [capture_field_id]
@@ -5083,15 +5086,15 @@ components:
         updated_at: { type: string, examples: ['10-05-2026 07:00'] }
     WeeklyPlanTaskGrnRecordInput:
       type: object
-      required: [weekly_plan_task_id, values]
+      description: Campos fijos del GRN (no dependen de la configuración de la línea); `grn_balance` es calculado.
+      required: [weekly_plan_task_id, entry_date, grn, intake_lbs, applied_raw_lbs]
       properties:
         weekly_plan_task_id: { type: integer }
-        values:
-          type: object
-          description: '`{ key: valor }` de los campos `header` asignados a la línea; sin calculados'
-          additionalProperties: true
-          examples:
-            - { entry_date: '2026-05-10', grn: '80592', intake_lbs: 7979, applied_raw_lbs: 7979, observations: null }
+        entry_date: { type: string, format: date, examples: ['2026-05-10'] }
+        grn: { type: string, maxLength: 50, examples: ['80592'] }
+        intake_lbs: { type: number, minimum: 0, examples: [7979] }
+        applied_raw_lbs: { type: number, minimum: 0, examples: [7979] }
+        observations: { type: [string, 'null'], maxLength: 500 }
     WeeklyPlanTaskProductRecord:
       type: object
       properties:

@@ -460,16 +460,16 @@ class OperationSeeder extends Seeder
             $appliedRawLbs = $grnTrimmedLbs / $this->random->getFloat(0.8, 0.92);
             $createdAt = $startDate->addMinutes((int) round($minutesPerGrn * $index));
 
-            $grnValues = $this->onlyAssigned([
+            $grnValues = [
                 'entry_date' => $startDate->subDays($this->random->getInt(0, 1))->toDateString(),
                 'grn' => (string) $this->random->getInt(80000, 89999),
                 'intake_lbs' => round($appliedRawLbs * $this->random->getFloat(1, 1.08), 2),
                 'applied_raw_lbs' => round($appliedRawLbs, 2),
-            ], $assignedKeys);
+            ];
 
             $grnId = DB::table('weekly_plan_task_grn_records')->insertGetId([
                 ...$grnValues,
-                ...$this->productCalculator->calculateGrn($grnValues, $assignedKeys),
+                ...$this->productCalculator->calculateGrn($grnValues),
                 'weekly_plan_task_id' => $taskId,
                 'user_id' => $this->userId,
                 'created_at' => $createdAt,

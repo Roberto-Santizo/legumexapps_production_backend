@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CaptureFieldDataType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
@@ -18,6 +19,21 @@ class WeeklyPlanTaskGrnRecord extends Model
         'applied_raw_lbs',
         'grn_balance',
         'observations',
+    ];
+
+    /**
+     * Fixed GRN (header) fields of a product line, in display order. They are part of the model and do not depend on
+     * the line configuration; grn_balance is calculated by the backend.
+     *
+     * @var array<string, array{label: string, data_type: CaptureFieldDataType, is_calculated: bool}>
+     */
+    public const HEADER_FIELDS = [
+        'entry_date' => ['label' => 'Fecha de ingreso', 'data_type' => CaptureFieldDataType::Date, 'is_calculated' => false],
+        'grn' => ['label' => 'GRN', 'data_type' => CaptureFieldDataType::Text, 'is_calculated' => false],
+        'intake_lbs' => ['label' => 'Peso en libras al ingreso', 'data_type' => CaptureFieldDataType::Number, 'is_calculated' => false],
+        'applied_raw_lbs' => ['label' => 'MP aplicada', 'data_type' => CaptureFieldDataType::Number, 'is_calculated' => false],
+        'grn_balance' => ['label' => 'Saldo', 'data_type' => CaptureFieldDataType::Number, 'is_calculated' => true],
+        'observations' => ['label' => 'Observaciones', 'data_type' => CaptureFieldDataType::Text, 'is_calculated' => false],
     ];
 
     public const LEVEL_HEADER = 'header';
