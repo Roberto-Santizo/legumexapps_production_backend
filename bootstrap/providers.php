@@ -21,6 +21,7 @@ use App\Providers\PackingMaterialTransactions\PackingMaterialTransactionsProvide
 use App\Providers\Permissions\PermissionProvider;
 use App\Providers\Positions\PositionsProvider;
 use App\Providers\RawMaterials\RawMaterialsProvider;
+use App\Providers\Recipients\RecipientsProvider;
 use App\Providers\SkuPackingMaterials\SkuPackingMaterialsProvider;
 use App\Providers\SkuRawMaterials\SkuRawMaterialsProvider;
 use App\Providers\Skus\SkusProvider;
@@ -60,6 +61,7 @@ return [
     PermissionProvider::class,
     PositionsProvider::class,
     RawMaterialsProvider::class,
+    RecipientsProvider::class,
     SkuPackingMaterialsProvider::class,
     SkuRawMaterialsProvider::class,
     SkusProvider::class,
