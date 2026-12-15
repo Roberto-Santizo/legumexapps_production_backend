@@ -11,8 +11,9 @@ class ProductSummaryCalculator
     /**
      * Summarize the GRN records of a product task: the TOTAL row of the GRN table and the production by raw material.
      * The trimmed pounds of a product are its net weight. The applied raw material of each GRN is split among its
-     * products proportionally to their net weight, or in equal parts when the GRN has no net weight. Rejected and
-     * packed pounds are no longer captured, so they stay null. Percentages use a 0-100 scale.
+     * products proportionally to their net weight, or in equal parts when the GRN has no net weight. The rejected pounds
+     * are captured per GRN when it is closed, so they are only in the totals; by raw material they stay null, like the
+     * packed pounds, which are no longer captured. Percentages use a 0-100 scale.
      *
      * @param  Collection<int, WeeklyPlanTaskGrnRecord>  $grnRecords  with products.rawMaterial
      * @return array{totals: array<string, ?float>, byRawMaterial: array<int, array<string, mixed>>}

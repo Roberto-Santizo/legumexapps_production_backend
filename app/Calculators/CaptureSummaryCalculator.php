@@ -8,6 +8,7 @@ use App\Models\WeeklyPlanTaskGrnRecord;
 use App\Models\WeeklyPlanTaskLotRecord;
 use App\Models\WeeklyPlanTaskPerformanceRecord;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
 class CaptureSummaryCalculator
@@ -69,8 +70,9 @@ class CaptureSummaryCalculator
     }
 
     /**
-     * Summarize GRN records: totals and weighted recovery percentage from the GRN columns (trimmed = net weight of products),
-     * and groups by raw material from ProductSummaryCalculator.
+     * Summarize GRN records: totals and weighted recovery and rejection percentages from the GRN columns (trimmed = net
+     * weight of products, rejected = captured when the GRN is closed), the count of closed GRN records, and groups by raw
+     * material from ProductSummaryCalculator without the rejected and packed columns, which only exist per GRN.
      *
      * @param  Collection<int, WeeklyPlanTaskGrnRecord>  $records  with products.rawMaterial
      * @param  Collection<int, WeeklyPlanTask>  $tasks  tasks in scope, with performance.sku and performance.line
@@ -78,21 +80,31 @@ class CaptureSummaryCalculator
      */
     public function product(Collection $records, Collection $tasks): array
     {
-        return $this->summarize(
+        $groups = array_map(
+            fn (array $group) => Arr::only($group, ['raw_material_id', 'code', 'product_name', 'applied_raw_lbs', 'trimmed_lbs', 'recovery_pct']),
+            $this->productSummaryCalculator->summarize($records)['byRawMaterial'],
+        );
+
+        $summary = $this->summarize(
             captureType: CaptureType::Product,
             records: $records,
             tasks: $tasks,
-            totalColumns: ['applied_raw_lbs', 'trimmed_lbs'],
+            totalColumns: ['intake_lbs', 'applied_raw_lbs', 'trimmed_lbs', 'rejected_lbs', 'grn_balance'],
             producedColumn: 'trimmed_lbs',
             producedKey: 'produced_lbs',
             percentages: [
                 'recovery_pct' => ['trimmed_lbs', 'applied_raw_lbs'],
+                'rejection_pct' => ['rejected_lbs', 'applied_raw_lbs'],
             ],
             groupKey: 'raw_material',
             groupColumns: [],
             groupPercentages: [],
-            groups: $this->productSummaryCalculator->summarize($records)['byRawMaterial'],
+            groups: $groups,
         );
+
+        $summary['closed_records_count'] = $records->filter(fn (WeeklyPlanTaskGrnRecord $record) => $record->isClosed())->count();
+
+        return $summary;
     }
 
     /**
