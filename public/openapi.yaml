@@ -3736,20 +3736,21 @@ paths:
       description: |
         Solo tareas en status `4` (En Progreso) cuya línea es `capture_type = product`, tiene campos configurados
         y tiene asignado `raw_material_id`. Los campos del GRN son **fijos** (no dependen de la configuración de
-        la línea) y van planos en el body: `entry_date`, `grn`, `intake_lbs`, `applied_raw_lbs`, `observations`.
-        Los productos se agregan después con `POST /weekly-plan-task-product-records`.
+        la línea) y van planos en el body: `entry_date`, `grn`, `intake_lbs`, `observations`.
+        Los productos se agregan después con `POST /weekly-plan-task-product-records`. `applied_raw_lbs` y
+        `rejected_lbs` se capturan al cerrar (`POST /weekly-plan-task-grn-records/{id}/close`).
         "Hora inicio" = `created_at` (`start_time`).
 
         Validación (`422`, errores por campo): `entry_date` (`Y-m-d`), `grn` (máx. 50) e `intake_lbs` (numérico `>= 0`)
-        obligatorios; `applied_raw_lbs` (numérico `>= 0`, `<= intake_lbs`) y `observations` (máx. 500) opcionales; enviar
-        `grn_balance` → `El saldo es calculado y no se puede enviar.`
+        obligatorios; `observations` (máx. 500) opcional; enviar `grn_balance` → `El saldo es calculado y no se puede enviar.`;
+        enviar `applied_raw_lbs` / `rejected_lbs` → `La MP aplicada se captura al cerrar el GRN.` / `El rechazo se captura al cerrar el GRN.`
 
         Calculado: `grn_balance` = `intake_lbs − applied_raw_lbs` (`null` sin MP aplicada). Los agregados `trimmed_lbs` (Σ `net_weight`
         de sus productos) y `recovery_pct` nacen en `null` y se recalculan con cada escritura de sus productos;
-        `rejected_lbs`, `packed_lbs` y `rejection_pct` quedan en `null` (los productos ya no los capturan).
+        `packed_lbs` queda en `null`; `rejected_lbs` y `rejection_pct` se llenan al cerrar.
 
         Errores `400`:
-        - `Solo se pueden registrar GRN en una tarea en progreso`
+        - `Solo se pueden registrar GRN y productos en una tarea en progreso`
         - `La línea de la tarea no captura por producto`
         - `La línea no tiene campos de captura configurados`
         - `La línea no tiene configurada la materia prima`
@@ -3801,14 +3802,22 @@ paths:
       summary: Actualizar GRN
       description: |
         Mismas reglas que el `POST`, pero todos los campos son opcionales: los omitidos conservan su valor.
-        `entry_date`, `grn` e `intake_lbs` no se pueden vaciar; `applied_raw_lbs: null` y `observations: null` los borran.
-        `applied_raw_lbs` (nueva o actual) nunca puede superar `intake_lbs` (nueva o actual).
+        `entry_date`, `grn` e `intake_lbs` no se pueden vaciar; `observations: null` la borra.
+
+        - GRN **abierto**: requiere `weekly-plan-tasks.execute` y tarea en status `4`. `applied_raw_lbs` / `rejected_lbs`
+          → `400` `La MP aplicada y el rechazo se capturan al cerrar el GRN`.
+        - GRN **cerrado**: requiere `weekly-plan-task-grn-records.update` (o admin), en cualquier status de la tarea; acepta
+          además `applied_raw_lbs` y `rejected_lbs` (no vaciables). Sin el permiso → `403`
+          `El registro GRN está cerrado, no tiene permisos para modificarlo`.
+
+        `applied_raw_lbs` (nueva o actual) nunca puede superar `intake_lbs`; `rejected_lbs` nunca puede superar
+        `applied_raw_lbs` (`El rechazo no puede superar la MP aplicada`).
         Recalcula `grn_balance`, los porcentajes de **todos** sus productos
         (cambia el denominador) y los agregados del GRN. También acepta `PATCH`.
 
         Errores `400`: los del `POST` y `El peso neto de los productos no puede superar la MP aplicada`
-        (si la nueva `applied_raw_lbs` queda por debajo de Σ `net_weight` de sus productos; con `null` no se valida).
-        `404`: `El registro GRN no existe`.
+        (si la nueva `applied_raw_lbs` queda por debajo de Σ `net_weight` de sus productos).
+        `403`: GRN cerrado sin permiso. `404`: `El registro GRN no existe`.
       requestBody:
         required: true
         content:
@@ -3819,13 +3828,15 @@ paths:
                 entry_date: { type: string, format: date }
                 grn: { type: string, maxLength: 50 }
                 intake_lbs: { type: number, minimum: 0 }
-                applied_raw_lbs: { type: [number, 'null'], minimum: 0 }
+                applied_raw_lbs: { type: number, minimum: 0, description: Solo con el GRN cerrado }
+                rejected_lbs: { type: number, minimum: 0, description: Solo con el GRN cerrado }
                 observations: { type: [string, 'null'], maxLength: 500 }
-              examples: [{ applied_raw_lbs: 7500 }]
+              examples: [{ rejected_lbs: 120 }]
       responses:
         '200': { $ref: '#/components/responses/NullData' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '500': { $ref: '#/components/responses/ServerError' }
@@ -3833,14 +3844,66 @@ paths:
       tags: [WeeklyPlanTaskGrnRecords]
       summary: Eliminar registro GRN y sus productos
       description: |
-        Borrado físico; sus productos se borran en cascada. Solo con la tarea en status `4`.
+        Borrado físico; sus productos se borran en cascada. GRN abierto: solo con la tarea en status `4`. GRN cerrado:
+        requiere `weekly-plan-task-grn-records.update`.
 
-        Errores: `400` `Solo se pueden registrar GRN en una tarea en progreso`; `404` `El registro GRN no existe`.
+        Errores: `400` `Solo se pueden registrar GRN y productos en una tarea en progreso`; `403` GRN cerrado sin permiso;
+        `404` `El registro GRN no existe`.
       responses:
         '200': { $ref: '#/components/responses/NullData' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
+  /weekly-plan-task-grn-records/{id}/close:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [WeeklyPlanTaskGrnRecords]
+      summary: Cerrar GRN (captura MP aplicada y rechazo)
+      description: |
+        Captura `applied_raw_lbs` y `rejected_lbs`, recalcula `grn_balance`, `recovery_pct` y
+        `rejection_pct` (= `rejected_lbs / applied_raw_lbs × 100`) y marca `closed_at` / `closed_by` (usuario autenticado).
+        Después del cierre el GRN y sus productos solo se modifican con `weekly-plan-task-grn-records.update`.
+        Requiere `weekly-plan-tasks.execute` y la tarea en status `4`.
+
+        Validación (`422`): `applied_raw_lbs` y `rejected_lbs` obligatorios, numéricos `>= 0`.
+
+        Errores `400`:
+        - `El registro GRN ya está cerrado`
+        - `Solo se pueden registrar GRN y productos en una tarea en progreso`
+        - `La MP aplicada no puede superar el peso de ingreso`
+        - `El rechazo no puede superar la MP aplicada`
+        - `El peso neto de los productos no puede superar la MP aplicada`
+
+        `404`: `El registro GRN no existe`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [applied_raw_lbs, rejected_lbs]
+              properties:
+                applied_raw_lbs: { type: number, minimum: 0, examples: [7979] }
+                rejected_lbs: { type: number, minimum: 0, examples: [120] }
+      responses:
+        '200':
+          description: Registro GRN Cerrado Correctamente
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      data: { $ref: '#/components/schemas/WeeklyPlanTaskGrnRecord' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
         '500': { $ref: '#/components/responses/ServerError' }
 
   /weekly-plan-tasks/{id}/productSummary:
@@ -3849,7 +3912,8 @@ paths:
       summary: Resumen de producción de una tarea product (fila TOTAL + por materia prima)
       description: |
         - `totals`: sumas de `intake_lbs`, `applied_raw_lbs`, `trimmed_lbs` (Σ peso neto) de los GRN;
-          `recovery_pct` = Σ peso neto / Σ MP aplicada × 100. `rejected_lbs`, `packed_lbs`, `rejection_pct` → `null`.
+          `recovery_pct` = Σ peso neto / Σ MP aplicada × 100; `rejected_lbs` = Σ rechazo (capturado al cerrar);
+          `rejection_pct` = Σ rechazo / Σ MP aplicada × 100. `packed_lbs` → `null`.
         - `byRawMaterial`: solo materias primas con productos, ordenadas por `product_name`. La MP aplicada de cada
           GRN se reparte entre sus productos **proporcional a `net_weight`** (en partes iguales si el GRN no tiene
           peso neto; un GRN sin MP aplicada aporta 0). `trimmed_lbs` = Σ peso neto; `recovery_pct` = peso neto /
@@ -3920,7 +3984,7 @@ paths:
         recipiente no lo modifica. `null` sin `gross_weight`. Cada escritura recalcula los agregados del GRN.
 
         Errores `400`:
-        - `Solo se pueden registrar productos en una tarea en progreso`
+        - `Solo se pueden registrar GRN y productos en una tarea en progreso`
         - `La línea no tiene configurada la materia prima`
         - `El recipiente y la cantidad de recipientes deben enviarse juntos`
         - `La tara de los recipientes no puede superar el peso bruto`
@@ -4006,7 +4070,7 @@ paths:
       description: |
         Borrado físico; recalcula los agregados del GRN. Solo con la tarea en status `4`.
 
-        Errores: `400` `Solo se pueden registrar productos en una tarea en progreso`; `404` `El registro de producto no existe`.
+        Errores: `400` `Solo se pueden registrar GRN y productos en una tarea en progreso`; `404` `El registro de producto no existe`.
       responses:
         '200': { $ref: '#/components/responses/NullData' }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -5190,14 +5254,18 @@ components:
         entry_date: { type: [string, 'null'], format: date, description: 'Fecha de ingreso `Y-m-d`', examples: ['2026-05-10'] }
         grn: { type: [string, 'null'], examples: ['80592'] }
         intake_lbs: { type: [number, 'null'], description: Peso en libras al ingreso }
-        applied_raw_lbs: { type: [number, 'null'], description: MP aplicada }
+        applied_raw_lbs: { type: [number, 'null'], description: MP aplicada (se captura al cerrar) }
         grn_balance: { type: [number, 'null'], description: 'Calculado: `intake_lbs − applied_raw_lbs`' }
         trimmed_lbs: { type: [number, 'null'], description: 'Agregado: Σ `net_weight` de sus productos' }
-        rejected_lbs: { type: 'null', description: 'Siempre `null` (los productos ya no capturan rechazo)' }
+        rejected_lbs: { type: [number, 'null'], description: Rechazo (se captura al cerrar) }
         packed_lbs: { type: 'null', description: 'Siempre `null` (los productos ya no capturan empacado)' }
         recovery_pct: { type: [number, 'null'], description: 'Agregado: Σ `net_weight` / `applied_raw_lbs` × 100' }
-        rejection_pct: { type: 'null', description: 'Siempre `null`' }
+        rejection_pct: { type: [number, 'null'], description: 'Calculado: `rejected_lbs / applied_raw_lbs` × 100' }
         observations: { type: [string, 'null'] }
+        is_closed: { type: boolean, description: GRN cerrado }
+        closed_at: { type: [string, 'null'], examples: ['10-05-2026 15:30'] }
+        closed_by: { type: [integer, 'null'] }
+        closed_by_name: { type: [string, 'null'] }
         start_time: { type: string, readOnly: true, description: 'Hora inicio `H:i` (de `created_at`)', examples: ['07:00'] }
         user_id: { type: integer }
         user_name: { type: string }
@@ -5213,7 +5281,6 @@ components:
         entry_date: { type: string, format: date, examples: ['2026-05-10'] }
         grn: { type: string, maxLength: 50, examples: ['80592'] }
         intake_lbs: { type: number, minimum: 0, examples: [7979] }
-        applied_raw_lbs: { type: [number, 'null'], minimum: 0, description: "Opcional; <= intake_lbs", examples: [7979] }
         observations: { type: [string, 'null'], maxLength: 500 }
     WeeklyPlanTaskProductRecord:
       type: object
