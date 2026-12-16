@@ -390,8 +390,9 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
         $sku = $task->performance->sku;
 
         $task->weighed_pounds = $task['lot_records_sum_intake_lbs'];
-        $task->produced_boxes = $task['lot_records_sum_trimmed_lbs'] / $sku->presentation;
-        $task->produced_pallets = $sku->boxes_per_pallet ? $task->produced_boxes / $sku->boxes_per_pallet : 0;
+        $producedBoxes = $task['lot_records_sum_trimmed_lbs'] / $sku->presentation;
+        $task->produced_boxes = (int) round($producedBoxes);
+        $task->produced_pallets = $sku->boxes_per_pallet ? $producedBoxes / $sku->boxes_per_pallet : 0;
         $this->closeWeeklyPlanTask($task, 5);
 
         return $task;
@@ -399,13 +400,14 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 
     public function endWeeklyPlanPalletTask(mixed $task, array $data)
     {
+        $boxes_per_pallet  = $task->performance->sku->boxes_per_pallet;
         if ($task->performanceRecords->count() == 0) {
             throw new BadRequestError('La tarea no cuenta con tomas de rendimientos asociados');
         }
 
         $task->weighed_pounds = $task['performance_records_sum_scale_weight'];
         $task->produced_boxes = $task['performance_records_sum_boxes'];
-        $task->produced_pallets = $task->produced_boxes / $task->performance->sku->boxes_per_pallet;
+        $task->produced_pallets = $boxes_per_pallet ? $task->produced_boxes / $task->performance->sku->boxes_per_pallet : 0;
         $task->waste_pounds = $data['waste_pounds'];
         $this->closeWeeklyPlanTask($task, 5);
 
