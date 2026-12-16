@@ -13,9 +13,9 @@ use App\Models\AssistantAudioSummary;
 use App\Models\LineField;
 use App\Models\User;
 use App\Models\WeeklyPlanTask;
+use App\Models\WeeklyPlanTaskGrnRecord;
 use App\Models\WeeklyPlanTaskLotRecord;
 use App\Models\WeeklyPlanTaskPerformanceRecord;
-use App\Models\WeeklyPlanTaskProductRecord;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -27,6 +27,7 @@ use Laravel\Ai\Contracts\ConversationStore;
 use Laravel\Ai\Contracts\VerifiesConversationOwnership;
 use Laravel\Ai\Models\Conversation;
 use Laravel\Ai\Models\ConversationMessage;
+use LogicException;
 use Override;
 use Throwable;
 
@@ -59,7 +60,7 @@ class WeeklyPlanTaskAssistantService implements WeeklyPlanTaskAssistantServiceIn
     public function getTaskDetail(string $taskId): WeeklyPlanTask
     {
         $task = $this->getTask($taskId);
-        $task->loadCount(['employees', 'timeouts', 'observations', 'logs', 'performanceRecords', 'lotRecords', 'productRecords']);
+        $task->loadCount(['employees', 'timeouts', 'observations', 'logs', 'performanceRecords', 'lotRecords', 'grnRecords', 'productRecords']);
 
         return $task;
     }
@@ -119,6 +120,12 @@ class WeeklyPlanTaskAssistantService implements WeeklyPlanTaskAssistantServiceIn
     {
         $task = $this->getTask($taskId);
         $this->ensureTaskCapturesBy($task, $captureType);
+
+        if ($captureType === CaptureType::Product) {
+            return $this->grnRecordsQuery([$task->id])
+                ->with(['user', 'closedBy', 'products' => fn ($query) => $query->orderBy('created_at')->orderBy('id'), 'products.user'])
+                ->get();
+        }
 
         return $this->captureRecordsQuery($captureType, [$task->id])->get();
     }
@@ -284,7 +291,7 @@ class WeeklyPlanTaskAssistantService implements WeeklyPlanTaskAssistantServiceIn
     }
 
     /**
-     * Capture records of the given family for the given tasks.
+     * Capture records of the given family for the given tasks; GRN records with their products for the product family.
      *
      * @param  Collection<int, WeeklyPlanTask>  $tasks
      * @return Collection<int, Model>
@@ -295,21 +302,41 @@ class WeeklyPlanTaskAssistantService implements WeeklyPlanTaskAssistantServiceIn
             return collect();
         }
 
+        if ($captureType === CaptureType::Product) {
+            return $this->grnRecordsQuery($tasks->pluck('id')->all())->get();
+        }
+
         return $this->captureRecordsQuery($captureType, $tasks->pluck('id')->all())->get();
     }
 
     /**
-     * Read-only query of the capture records of the given family for the given tasks, oldest first.
+     * Read-only query of the GRN records of the given tasks with their products, raw materials and recipients, oldest first.
      *
      * @param  array<int, int>  $taskIds
-     * @return Builder<WeeklyPlanTaskPerformanceRecord|WeeklyPlanTaskLotRecord|WeeklyPlanTaskProductRecord>
+     * @return Builder<WeeklyPlanTaskGrnRecord>
+     */
+    private function grnRecordsQuery(array $taskIds): Builder
+    {
+        return WeeklyPlanTaskGrnRecord::query()
+            ->with(['products.rawMaterial', 'products.recipient'])
+            ->whereIn('weekly_plan_task_id', $taskIds)
+            ->orderBy('created_at')
+            ->orderBy('id');
+    }
+
+    /**
+     * Read-only query of the pallet or lot records of the given tasks, oldest first; product records are read
+     * through their GRN records, see grnRecordsQuery.
+     *
+     * @param  array<int, int>  $taskIds
+     * @return Builder<WeeklyPlanTaskPerformanceRecord|WeeklyPlanTaskLotRecord>
      */
     private function captureRecordsQuery(CaptureType $captureType, array $taskIds): Builder
     {
         $model = match ($captureType) {
             CaptureType::Pallet => WeeklyPlanTaskPerformanceRecord::class,
             CaptureType::Lot => WeeklyPlanTaskLotRecord::class,
-            CaptureType::Product => WeeklyPlanTaskProductRecord::class,
+            CaptureType::Product => throw new LogicException('Product records are read through grnRecordsQuery'),
         };
 
         return $model::query()
@@ -358,7 +385,7 @@ class WeeklyPlanTaskAssistantService implements WeeklyPlanTaskAssistantServiceIn
             ->with(self::TASK_RELATIONS)
             ->withSum('performanceRecords', 'net_weight')
             ->withSum('lotRecords', 'trimmed_lbs')
-            ->withSum('productRecords', 'trimmed_lbs')
+            ->withSum('productRecords', 'net_weight')
             ->withSum('timeouts', 'duration_hours');
 
         if (filled($filters['weekly_plan_id'] ?? null)) {

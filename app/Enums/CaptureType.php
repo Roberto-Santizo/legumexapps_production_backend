@@ -28,7 +28,7 @@ enum CaptureType: string
         return match ($this) {
             self::Pallet => 'performanceRecords',
             self::Lot => 'lotRecords',
-            self::Product => 'productRecords',
+            self::Product => 'grnRecords',
         };
     }
 }

@@ -6,6 +6,7 @@ use App\Enums\CaptureFieldDataType;
 use App\Enums\CaptureType;
 use App\Models\LineField;
 use App\Models\WeeklyPlanTask;
+use App\Models\WeeklyPlanTaskGrnRecord;
 use Closure;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -31,6 +32,34 @@ class CaptureValueRules
     }
 
     /**
+     * Build the validation rules of the "values" object of a product line for one capture level: header (GRN) or
+     * item (product). Only the keys of that level are allowed; empty when the task does not exist, its line is not
+     * a product line or has no fields of the level, the service responds those cases.
+     *
+     * @param  WeeklyPlanTask|null  $task  with performance.line.lineFields.captureField loaded
+     * @param  string  $level  WeeklyPlanTaskGrnRecord::LEVEL_HEADER or WeeklyPlanTaskGrnRecord::LEVEL_ITEM
+     * @return array{rules: array<string, array<mixed>>, attributes: array<string, string>}
+     */
+    public static function forProductTask(?WeeklyPlanTask $task, string $level, bool $isUpdate): array
+    {
+        $line = $task?->performance?->line;
+
+        if ($line?->capture_type !== CaptureType::Product) {
+            return ['rules' => [], 'attributes' => []];
+        }
+
+        $lineFields = $line->lineFields
+            ->filter(fn (LineField $lineField) => WeeklyPlanTaskGrnRecord::captureLevel($lineField->captureField->key) === $level)
+            ->values();
+
+        if ($lineFields->isEmpty()) {
+            return ['rules' => [], 'attributes' => []];
+        }
+
+        return self::forLineFields($lineFields, $isUpdate);
+    }
+
+    /**
      * Build the validation rules of the "values" object from the fields assigned to a line.
      *
      * @param  Collection<int, LineField>  $lineFields  with captureField loaded
@@ -52,7 +81,7 @@ class CaptureValueRules
 
             $rules[$attribute] = [
                 ...($isUpdate ? ['sometimes'] : []),
-                $lineField->is_required ? 'required' : 'nullable',
+                self::isRequired($lineField, $isUpdate) ? 'required' : 'nullable',
                 ...self::typeRules($lineField),
             ];
 
@@ -79,6 +108,8 @@ class CaptureValueRules
             'values.*.date_format' => 'El campo :attribute debe tener el formato :format.',
             'values.*.boolean' => 'El campo :attribute debe ser verdadero o falso.',
             'values.*.in' => 'El campo :attribute no es una opción válida.',
+            'values.raw_material_id.exists' => 'La materia prima no existe o no es de recorte.',
+            'values.recipient_id.exists' => 'El recipiente no existe.',
         ];
     }
 
@@ -108,7 +139,9 @@ class CaptureValueRules
         return match (true) {
             $captureField->key === 'pallet_number' => [...$rules, 'min:1'],
             $captureField->key === 'lot' => ['string', 'max:50'],
-            $captureField->key === 'raw_material' => ['string', 'max:150'],
+            $captureField->key === 'grn' => ['string', 'max:50'],
+            $captureField->key === 'raw_material_id' => ['integer', Rule::exists('raw_materials', 'id')->where('is_trimmed', true)],
+            $captureField->key === 'recipient_id' => ['integer', Rule::exists('recipients', 'id')],
             in_array($captureField->data_type, [CaptureFieldDataType::Number, CaptureFieldDataType::Integer], true) => [...$rules, 'min:0'],
             default => $rules,
         };
@@ -138,6 +171,14 @@ class CaptureValueRules
                 }
             }
         };
+    }
+
+    /**
+     * The raw material of a product is always required when it is created, even if the line field is optional.
+     */
+    private static function isRequired(LineField $lineField, bool $isUpdate): bool
+    {
+        return $lineField->is_required || (! $isUpdate && $lineField->captureField->key === 'raw_material_id');
     }
 
     private static function label(LineField $lineField): string

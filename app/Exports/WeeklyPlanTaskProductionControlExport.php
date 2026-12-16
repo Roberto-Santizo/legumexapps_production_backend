@@ -3,10 +3,14 @@
 namespace App\Exports;
 
 use App\Enums\CaptureFieldDataType;
+use App\Enums\CaptureType;
 use App\Models\CaptureField;
 use App\Models\WeeklyPlanTask;
+use App\Models\WeeklyPlanTaskGrnRecord;
+use App\Models\WeeklyPlanTaskProductRecord;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithTitle;
@@ -170,11 +174,43 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
 
     /**
      * Columnas de producción: HORA (created_at de la toma) seguida de los LineField de la línea en su orden o,
-     * si no tiene, los campos de sistema de su capture_type más observaciones.
+     * si no tiene, los campos de sistema de su capture_type más observaciones. En líneas product van primero los
+     * campos fijos del GRN (WeeklyPlanTaskGrnRecord::HEADER_FIELDS) y luego los del producto (item) de la línea, y
+     * la materia prima se pinta como texto.
      *
      * @return array<int, array{label: string, key: string, is_system: bool, data_type: CaptureFieldDataType}>
      */
     private function productionColumns(): array
+    {
+        $columns = $this->lineProductionColumns();
+
+        if ($this->task->performance?->line?->capture_type !== CaptureType::Product) {
+            return $columns;
+        }
+
+        [$timeColumn, $fieldColumns] = [array_slice($columns, 0, 1), array_slice($columns, 1)];
+
+        $headerColumns = array_map(
+            fn (string $key, array $field): array => ['label' => $field['label'], 'key' => $key, 'is_system' => true, 'data_type' => $field['data_type']],
+            array_keys(WeeklyPlanTaskGrnRecord::HEADER_FIELDS),
+            WeeklyPlanTaskGrnRecord::HEADER_FIELDS,
+        );
+
+        $itemColumns = array_map(
+            fn (array $column): array => $column['key'] === 'raw_material_id' ? [...$column, 'data_type' => CaptureFieldDataType::Text] : $column,
+            array_values(array_filter(
+                $fieldColumns,
+                fn (array $column): bool => WeeklyPlanTaskGrnRecord::captureLevel($column['key']) === WeeklyPlanTaskGrnRecord::LEVEL_ITEM
+            ))
+        );
+
+        return [...$timeColumn, ...$headerColumns, ...$itemColumns];
+    }
+
+    /**
+     * @return array<int, array{label: string, key: string, is_system: bool, data_type: CaptureFieldDataType}>
+     */
+    private function lineProductionColumns(): array
     {
         $line = $this->task->performance?->line;
 
@@ -223,7 +259,11 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
     {
         $lastColumn = max(self::FIRST_COLUMN, self::FIRST_COLUMN + count($columns) - 1);
         $captureType = $this->task->performance?->line?->capture_type;
-        $records = $captureType ? $this->task->getRelation($captureType->recordsRelation()) : collect();
+        $records = match ($captureType) {
+            null => collect(),
+            CaptureType::Product => $this->productRows(),
+            default => $this->task->getRelation($captureType->recordsRelation()),
+        };
 
         $this->writeSectionTitle($sheet, $row, $lastColumn, '1. PRODUCCIÓN LÍNEA');
         $headerRow = $row + 2;
@@ -232,9 +272,9 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
         $currentRow = $headerRow + 1;
         foreach ($records as $record) {
             foreach ($columns as $index => $column) {
-                $value = $column['is_system']
-                    ? $record->getAttribute($column['key'])
-                    : ($record->extra_values[$column['key']] ?? null);
+                $value = $captureType === CaptureType::Product
+                    ? $this->productValue($record, $column)
+                    : ($column['is_system'] ? $record->getAttribute($column['key']) : ($record->extra_values[$column['key']] ?? null));
 
                 $this->writeTypedValue($sheet, $this->cell(self::FIRST_COLUMN + $index, $currentRow), $value, $column['data_type']);
             }
@@ -251,6 +291,13 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
 
             $columnIndex = self::FIRST_COLUMN + $index;
             $format = $column['data_type'] === CaptureFieldDataType::Integer ? self::INTEGER_FORMAT : self::DECIMAL_FORMAT;
+
+            if ($captureType === CaptureType::Product && WeeklyPlanTaskGrnRecord::captureLevel($column['key']) === WeeklyPlanTaskGrnRecord::LEVEL_HEADER) {
+                $this->writeGrnTotal($sheet, $columnIndex, $totalRow, $records, $column['key'], $format);
+
+                continue;
+            }
+
             $this->writeSumFormula($sheet, $columnIndex, $headerRow, $totalRow, $format);
         }
         $this->writeTotalLabel($sheet, $totalRow);
@@ -258,6 +305,36 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
         $this->styleTable($sheet, $headerRow, $totalRow, $lastColumn);
 
         return $totalRow + 2;
+    }
+
+    /**
+     * Una fila por producto de cada GRN de la tarea, con su GRN para repetir los campos del encabezado.
+     *
+     * @return Collection<int, WeeklyPlanTaskProductRecord>
+     */
+    private function productRows(): Collection
+    {
+        return $this->task->grnRecords->flatMap(
+            fn (WeeklyPlanTaskGrnRecord $grnRecord) => $grnRecord->products->each(fn (WeeklyPlanTaskProductRecord $product) => $product->setRelation('grnRecord', $grnRecord))
+        );
+    }
+
+    /**
+     * Valor de una columna para un producto: HORA y campos header salen del GRN, materia prima y recipiente como su nombre.
+     *
+     * @param  array{label: string, key: string, is_system: bool, data_type: CaptureFieldDataType}  $column
+     */
+    private function productValue(WeeklyPlanTaskProductRecord $product, array $column): mixed
+    {
+        $key = $column['key'];
+
+        return match (true) {
+            $key === 'created_at', WeeklyPlanTaskGrnRecord::captureLevel($key) === WeeklyPlanTaskGrnRecord::LEVEL_HEADER => $product->grnRecord->getAttribute($key),
+            $key === 'raw_material_id' => $product->rawMaterial?->product_name,
+            $key === 'recipient_id' => $product->recipient?->name,
+            $column['is_system'] => $product->getAttribute($key),
+            default => $product->extra_values[$key] ?? null,
+        };
     }
 
     /**
@@ -411,6 +488,22 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
 
         $sheet->setCellValue($coordinate, "=SUM({$columnLetter}{$fromRow}:{$columnLetter}{$toRow})");
         $sheet->getStyle($coordinate)->getNumberFormat()->setFormatCode($format);
+    }
+
+    /**
+     * TOTAL de una columna del GRN en líneas product: sus valores se repiten en cada fila de producto, así que se suma
+     * una sola vez por GRN (los que aparecen en la tabla) y se escribe como valor en lugar de =SUM().
+     *
+     * @param  Collection<int, WeeklyPlanTaskProductRecord>  $products
+     */
+    private function writeGrnTotal(Worksheet $sheet, int $column, int $totalRow, Collection $products, string $key, string $format): void
+    {
+        $total = $products
+            ->map(fn (WeeklyPlanTaskProductRecord $product) => $product->grnRecord)
+            ->unique('id')
+            ->sum(fn (WeeklyPlanTaskGrnRecord $grnRecord) => (float) $grnRecord->getAttribute($key));
+
+        $this->writeValue($sheet, $this->cell($column, $totalRow), $total, $format);
     }
 
     private function writeTotalLabel(Worksheet $sheet, int $row): void

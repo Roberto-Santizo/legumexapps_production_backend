@@ -11,6 +11,7 @@ use App\Models\LineSku;
 use App\Models\PackingMaterial;
 use App\Models\Position;
 use App\Models\RawMaterial;
+use App\Models\Recipient;
 use App\Models\Sku;
 use App\Models\Timeout;
 use App\Models\User;
@@ -110,6 +111,8 @@ class OperationSeeder extends Seeder
      */
     private array $crewPools = [];
 
+    private Recipient $recipient;
+
     public function __construct(
         private PalletCalculator $palletCalculator,
         private LotCalculator $lotCalculator,
@@ -131,6 +134,7 @@ class OperationSeeder extends Seeder
 
         $this->userId = $userId;
         $this->timeoutIds = Timeout::pluck('id', 'name')->all();
+        $this->recipient = Recipient::firstOrCreate(['name' => 'Canasta'], ['weight' => 2.5, 'created_by' => $userId]);
 
         $lines = Line::with('lineFields.captureField')->whereIn('code', array_keys(self::LINE_DAYS))->get()->keyBy('code');
 
@@ -442,7 +446,7 @@ class OperationSeeder extends Seeder
     }
 
     /**
-     * One or two records per raw material of the SKU recipe, split by its percentage. Totals as
+     * One or two GRNs; each one has a product (weighing in baskets) per raw material of the SKU recipe, split by its percentage. Totals as
      * endWeeklyPlanProductTask, which does not compute production for this family.
      *
      * @param  list<string>  $assignedKeys
@@ -451,35 +455,60 @@ class OperationSeeder extends Seeder
     private function seedProductRecords(int $taskId, Sku $sku, int $targetBoxes, array $assignedKeys, CarbonImmutable $startDate, CarbonImmutable $endDate): array
     {
         $targetLbs = $targetBoxes * (float) $sku->presentation;
-        $takes = [];
+        $recipeItems = $sku->rawMaterialItems()->get();
+        $shares = $this->shares($this->random->getInt(1, 2));
+        $minutesPerGrn = $startDate->diffInMinutes($endDate) / count($shares);
 
-        foreach ($sku->rawMaterialItems()->with('item')->get() as $recipeItem) {
-            foreach ($this->shares($this->random->getInt(1, 2)) as $share) {
-                $takes[] = [$recipeItem->item->product_name, $targetLbs * $recipeItem->percentage / 100 * $share];
-            }
-        }
+        foreach ($shares as $index => $share) {
+            $grnTrimmedLbs = $targetLbs * $share;
+            $appliedRawLbs = $grnTrimmedLbs / $this->random->getFloat(0.8, 0.92);
+            $createdAt = $startDate->addMinutes((int) round($minutesPerGrn * $index));
 
-        $minutesPerTake = $startDate->diffInMinutes($endDate) / max(1, count($takes));
+            $grnValues = [
+                'entry_date' => $startDate->subDays($this->random->getInt(0, 1))->toDateString(),
+                'grn' => (string) $this->random->getInt(80000, 89999),
+                'intake_lbs' => round($appliedRawLbs * $this->random->getFloat(1, 1.08), 2),
+                'applied_raw_lbs' => round($appliedRawLbs, 2),
+            ];
 
-        foreach ($takes as $index => [$rawMaterial, $trimmedLbs]) {
-            $rawLbs = $trimmedLbs / $this->random->getFloat(0.8, 0.92);
-            $recordedAt = $startDate->addMinutes((int) round($minutesPerTake * ($index + 1)));
-
-            $values = $this->onlyAssigned([
-                'raw_material' => $rawMaterial,
-                'raw_lbs' => round($rawLbs, 2),
-                'classified_lbs' => round($rawLbs * $this->random->getFloat(0.95, 0.99), 2),
-                'trimmed_lbs' => round($trimmedLbs, 2),
-                'rejected_lbs' => round(($rawLbs - $trimmedLbs) * $this->random->getFloat(0.5, 0.8), 2),
-                'packed_lbs' => round($trimmedLbs * $this->random->getFloat(0.98, 1), 2),
-            ], $assignedKeys);
-
-            $this->insertRow('weekly_plan_task_product_records', [
-                ...$values,
-                ...$this->productCalculator->calculate($values, $assignedKeys),
+            $grnId = DB::table('weekly_plan_task_grn_records')->insertGetId([
+                ...$grnValues,
+                ...$this->productCalculator->calculateGrn($grnValues),
                 'weekly_plan_task_id' => $taskId,
                 'user_id' => $this->userId,
-            ], $recordedAt);
+                'created_at' => $createdAt,
+                'updated_at' => $createdAt,
+            ]);
+
+            $products = [];
+
+            foreach ($recipeItems->unique('raw_material_id') as $recipeItem) {
+                $netWeight = $grnTrimmedLbs * $recipeItem->percentage / 100;
+                $recipientWeight = (float) $this->recipient->weight;
+                $recipientQty = max(1, (int) round($netWeight / 40));
+
+                $values = $this->onlyAssigned([
+                    'gross_weight' => round($netWeight + $recipientQty * $recipientWeight, 2),
+                    'recipient_id' => $this->recipient->id,
+                    'recipient_qty' => $recipientQty,
+                ], $assignedKeys);
+
+                $product = [
+                    ...$values,
+                    ...$this->productCalculator->calculateProduct($values, $recipientWeight, $assignedKeys),
+                    'weekly_plan_task_grn_record_id' => $grnId,
+                    'weekly_plan_task_id' => $taskId,
+                    'raw_material_id' => $recipeItem->raw_material_id,
+                    'user_id' => $this->userId,
+                ];
+
+                $this->insertRow('weekly_plan_task_product_records', $product, $createdAt->addMinutes(5));
+                $products[] = $product;
+            }
+
+            DB::table('weekly_plan_task_grn_records')->where('id', $grnId)->update(
+                $this->productCalculator->aggregateGrn($products, $grnValues['applied_raw_lbs'])
+            );
         }
 
         return ['weighed_pounds' => 0, 'produced_boxes' => 0, 'produced_pallets' => 0];

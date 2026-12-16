@@ -23,7 +23,7 @@ class GetWeeklyPlanTaskDetail implements Tool
     public function description(): Stringable|string
     {
         return 'Detalle de una tarea del plan semanal: línea, SKU, status, capture_type (familia de captura: pallet, lot o product), libras planificadas y registradas, horas de tiempo muerto, '
-            .'y conteos de empleados, tiempos muertos, observaciones, bitácora y tomas por familia. Úsala para saber qué tools de tomas aplican a la tarea.';
+            .'y conteos de empleados, tiempos muertos, observaciones, bitácora y tomas por familia (en product: grn_records = GRN y product_records = productos pesados). Úsala para saber qué tools de tomas aplican a la tarea.';
     }
 
     /**
@@ -45,6 +45,7 @@ class GetWeeklyPlanTaskDetail implements Tool
                     'logs' => $task->logs_count,
                     'pallet_records' => $task->performance_records_count,
                     'lot_records' => $task->lot_records_count,
+                    'grn_records' => $task->grn_records_count,
                     'product_records' => $task->product_records_count,
                 ],
             ]);

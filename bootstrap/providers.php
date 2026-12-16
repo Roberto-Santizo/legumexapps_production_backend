@@ -21,6 +21,7 @@ use App\Providers\PackingMaterialTransactions\PackingMaterialTransactionsProvide
 use App\Providers\Permissions\PermissionProvider;
 use App\Providers\Positions\PositionsProvider;
 use App\Providers\RawMaterials\RawMaterialsProvider;
+use App\Providers\Recipients\RecipientsProvider;
 use App\Providers\SkuPackingMaterials\SkuPackingMaterialsProvider;
 use App\Providers\SkuRawMaterials\SkuRawMaterialsProvider;
 use App\Providers\Skus\SkusProvider;
@@ -31,6 +32,7 @@ use App\Providers\Users\UserProvider;
 use App\Providers\WeeklyPlans\WeeklyPlansProvider;
 use App\Providers\WeeklyPlanTaskAssistant\WeeklyPlanTaskAssistantProvider;
 use App\Providers\WeeklyPlanTaskEmployees\WeeklyPlanTaskEmployeesProvider;
+use App\Providers\WeeklyPlanTaskGrnRecords\WeeklyPlanTaskGrnRecordsProvider;
 use App\Providers\WeeklyPlanTaskLotRecords\WeeklyPlanTaskLotRecordsProvider;
 use App\Providers\WeeklyPlanTaskObservations\WeeklyPlanTaskObservationsProvider;
 use App\Providers\WeeklyPlanTaskPerformanceRecords\WeeklyPlanTaskPerformanceRecordsProvider;
@@ -60,6 +62,7 @@ return [
     PermissionProvider::class,
     PositionsProvider::class,
     RawMaterialsProvider::class,
+    RecipientsProvider::class,
     SkuPackingMaterialsProvider::class,
     SkuRawMaterialsProvider::class,
     SkusProvider::class,
@@ -72,6 +75,7 @@ return [
     WeeklyPlanTaskObservationsProvider::class,
     WeeklyPlanTaskPerformanceRecordsProvider::class,
     WeeklyPlanTaskLotRecordsProvider::class,
+    WeeklyPlanTaskGrnRecordsProvider::class,
     WeeklyPlanTaskProductRecordsProvider::class,
     WeeklyPlanTasksProvider::class,
     WeeklyPlanTaskTimeoutsProvider::class,

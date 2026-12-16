@@ -4,10 +4,11 @@ namespace App\Calculators;
 
 use App\Enums\CaptureType;
 use App\Models\WeeklyPlanTask;
+use App\Models\WeeklyPlanTaskGrnRecord;
 use App\Models\WeeklyPlanTaskLotRecord;
 use App\Models\WeeklyPlanTaskPerformanceRecord;
-use App\Models\WeeklyPlanTaskProductRecord;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
 class CaptureSummaryCalculator
@@ -16,6 +17,8 @@ class CaptureSummaryCalculator
      * Label used for groups whose key is null.
      */
     public const EMPTY_GROUP_LABEL = '(sin valor)';
+
+    public function __construct(private ProductSummaryCalculator $productSummaryCalculator) {}
 
     /**
      * Summarize pallet records: column totals, weighted difference percentage and groups by record status.
@@ -67,31 +70,41 @@ class CaptureSummaryCalculator
     }
 
     /**
-     * Summarize product records: column totals, weighted recovery and rejection percentages and groups by raw material.
+     * Summarize GRN records: totals and weighted recovery and rejection percentages from the GRN columns (trimmed = net
+     * weight of products, rejected = captured when the GRN is closed), the count of closed GRN records, and groups by raw
+     * material from ProductSummaryCalculator without the rejected and packed columns, which only exist per GRN.
      *
-     * @param  Collection<int, WeeklyPlanTaskProductRecord>  $records
+     * @param  Collection<int, WeeklyPlanTaskGrnRecord>  $records  with products.rawMaterial
      * @param  Collection<int, WeeklyPlanTask>  $tasks  tasks in scope, with performance.sku and performance.line
      * @return array<string, mixed>
      */
     public function product(Collection $records, Collection $tasks): array
     {
-        $percentages = [
-            'recovery_pct' => ['trimmed_lbs', 'raw_lbs'],
-            'rejection_pct' => ['rejected_lbs', 'raw_lbs'],
-        ];
+        $groups = array_map(
+            fn (array $group) => Arr::only($group, ['raw_material_id', 'code', 'product_name', 'applied_raw_lbs', 'trimmed_lbs', 'recovery_pct']),
+            $this->productSummaryCalculator->summarize($records)['byRawMaterial'],
+        );
 
-        return $this->summarize(
+        $summary = $this->summarize(
             captureType: CaptureType::Product,
             records: $records,
             tasks: $tasks,
-            totalColumns: ['raw_lbs', 'classified_lbs', 'trimmed_lbs', 'rejected_lbs', 'packed_lbs'],
+            totalColumns: ['intake_lbs', 'applied_raw_lbs', 'trimmed_lbs', 'rejected_lbs', 'grn_balance'],
             producedColumn: 'trimmed_lbs',
             producedKey: 'produced_lbs',
-            percentages: $percentages,
+            percentages: [
+                'recovery_pct' => ['trimmed_lbs', 'applied_raw_lbs'],
+                'rejection_pct' => ['rejected_lbs', 'applied_raw_lbs'],
+            ],
             groupKey: 'raw_material',
-            groupColumns: ['raw_lbs', 'trimmed_lbs', 'rejected_lbs'],
-            groupPercentages: $percentages,
+            groupColumns: [],
+            groupPercentages: [],
+            groups: $groups,
         );
+
+        $summary['closed_records_count'] = $records->filter(fn (WeeklyPlanTaskGrnRecord $record) => $record->isClosed())->count();
+
+        return $summary;
     }
 
     /**
@@ -104,6 +117,7 @@ class CaptureSummaryCalculator
      * @param  array<string, array{0: string, 1: string}>  $percentages  name => [numerator column, denominator column]
      * @param  array<int, string>  $groupColumns
      * @param  array<string, array{0: string, 1: string}>  $groupPercentages
+     * @param  array<int, array<string, mixed>>|null  $groups  precomputed groups, used instead of grouping by $groupKey
      * @return array{capture_type: string, tasks_count: int, records_count: int, planned_pounds: ?float, net_weight?: ?float, produced_lbs?: ?float, progress_pct: ?float, totals: array<string, ?float>, groups: array<int, array<string, mixed>>, by_task: array<int, array<string, mixed>>}
      */
     private function summarize(
@@ -117,6 +131,7 @@ class CaptureSummaryCalculator
         string $groupKey,
         array $groupColumns,
         array $groupPercentages,
+        ?array $groups = null,
     ): array {
         $plannedPounds = $tasks->isEmpty() ? null : (float) $tasks->sum(fn (WeeklyPlanTask $task) => $this->plannedPounds($task));
         $producedLbs = $this->sumColumn($records, $producedColumn);
@@ -139,7 +154,7 @@ class CaptureSummaryCalculator
             $producedKey => $producedLbs,
             'progress_pct' => $this->progressPercentage($producedLbs, $plannedPounds),
             'totals' => $totals,
-            'groups' => $this->groups($records, $groupKey, $groupColumns, $groupPercentages),
+            'groups' => $groups ?? $this->groups($records, $groupKey, $groupColumns, $groupPercentages),
             'by_task' => $this->byTask($records, $tasks, $producedColumn, $producedKey, $percentages),
         ];
     }

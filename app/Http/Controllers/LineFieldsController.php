@@ -27,7 +27,7 @@ class LineFieldsController extends Controller
             $data = $request->validated();
             $lineField = $service->createLineField($code, $data);
 
-            return ResponseHandler::success(new LineFieldResource($lineField->load('captureField')), 'Campo Asignado Correctamente', 201);
+            return ResponseHandler::success(new LineFieldResource($lineField->load('captureField', 'line')), 'Campo Asignado Correctamente', 201);
         } catch (\Throwable $th) {
             return ResponseHandler::error($th);
         }

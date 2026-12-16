@@ -86,7 +86,7 @@ class WeeklyPlanTasksExport implements FromCollection, ShouldAutoSize, WithColum
             $this->toFloat($task->produced_pallets),
             $this->toFloat($task->hours),
             round($task->boxes * ($sku->presentation ?? 0), 2),
-            round((float) ($task->performance_records_sum_net_weight ?? 0) + (float) ($task->lot_records_sum_trimmed_lbs ?? 0) + (float) ($task->product_records_sum_trimmed_lbs ?? 0), 2),
+            round((float) ($task->performance_records_sum_net_weight ?? 0) + (float) ($task->lot_records_sum_trimmed_lbs ?? 0) + (float) ($task->product_records_sum_net_weight ?? 0), 2),
             $this->toFloat($task->weighed_pounds),
             $task->destination,
             WeeklyPlanTask::STATUS_LABELS[$task->status] ?? null,

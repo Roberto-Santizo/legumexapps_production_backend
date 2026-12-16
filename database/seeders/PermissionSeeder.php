@@ -97,6 +97,8 @@ class PermissionSeeder extends Seeder
             'packing-materials.manage',
             'raw-materials.view',
             'raw-materials.manage',
+            'recipients.view',
+            'recipients.manage',
             'packing-material-transactions.view',
             'packing-material-transactions.manage',
 
@@ -116,6 +118,7 @@ class PermissionSeeder extends Seeder
             'weekly-plan-tasks.execute',
             'weekly-plan-tasks.production-control',
             'weekly-plan-task-assistant.use',
+            'weekly-plan-task-grn-records.update',
 
             'dashboards.view',
         ];

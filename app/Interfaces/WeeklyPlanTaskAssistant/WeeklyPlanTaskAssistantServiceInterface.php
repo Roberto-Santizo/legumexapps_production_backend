@@ -28,6 +28,9 @@ interface WeeklyPlanTaskAssistantServiceInterface
 
     public function getTaskObservations(string $taskId): Collection;
 
+    /**
+     * Capture records of a task; for the product family, its GRN records with their products.
+     */
     public function getCaptureRecords(string $taskId, CaptureType $captureType): Collection;
 
     /**

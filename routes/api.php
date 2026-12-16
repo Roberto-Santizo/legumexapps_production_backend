@@ -16,3 +16,4 @@ require __DIR__.'/draftweeklyplans.php';
 require __DIR__.'/draftweeklyplantasks.php';
 require __DIR__.'/biometricqueries.php';
 require __DIR__.'/dashboards.php';
+require __DIR__.'/recipients.php';

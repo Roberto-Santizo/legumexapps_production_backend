@@ -19,17 +19,7 @@ class HasPermission
      */
     public function handle(Request $request, Closure $next, string ...$permissions): Response
     {
-        $user = auth()->user();
-
-        if ($user->role === 'admin') {
-            return $next($request);
-        }
-
-        $hasPermission = $user->permissions()
-            ->whereHas('permission', fn ($query) => $query->whereIn('name', $permissions))
-            ->exists();
-
-        if (! $hasPermission) {
+        if (! auth()->user()->hasAnyPermission(...$permissions)) {
             return ResponseHandler::error(new ForbiddenError('No tiene permisos para acceder a este recurso'));
         }
 

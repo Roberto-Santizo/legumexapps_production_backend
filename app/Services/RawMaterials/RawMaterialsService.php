@@ -81,6 +81,11 @@ class RawMaterialsService implements RawMaterialsServiceInterface
     public function deleteRawMaterialById(string $id)
     {
         $rawMaterial = $this->getRawMaterialByCode($id);
+
+        if ($rawMaterial->productRecords()->exists()) {
+            throw new BadRequestError('La materia prima tiene registros de producción y no se puede eliminar');
+        }
+
         $rawMaterial->delete();
 
         return true;

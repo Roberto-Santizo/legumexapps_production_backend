@@ -17,4 +17,9 @@ class RawMaterial extends Model
             'is_trimmed' => 'boolean',
         ];
     }
+
+    public function productRecords()
+    {
+        return $this->hasMany(WeeklyPlanTaskProductRecord::class);
+    }
 }

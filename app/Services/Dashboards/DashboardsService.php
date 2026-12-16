@@ -78,6 +78,6 @@ class DashboardsService implements DashboardsServiceInterface
             ->with(['performance.sku.client', 'performance.line'])
             ->withSum('performanceRecords', 'net_weight')
             ->withSum('lotRecords', 'trimmed_lbs')
-            ->withSum('productRecords', 'trimmed_lbs');
+            ->withSum('productRecords', 'net_weight');
     }
 }
