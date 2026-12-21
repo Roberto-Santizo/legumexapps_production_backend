@@ -400,7 +400,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 
     public function endWeeklyPlanPalletTask(mixed $task, array $data)
     {
-        $boxes_per_pallet  = $task->performance->sku->boxes_per_pallet;
+        $boxes_per_pallet = $task->performance->sku->boxes_per_pallet;
         if ($task->performanceRecords->count() == 0) {
             throw new BadRequestError('La tarea no cuenta con tomas de rendimientos asociados');
         }
