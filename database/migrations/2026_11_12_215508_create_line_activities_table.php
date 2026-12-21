@@ -15,7 +15,6 @@ return new class extends Migration
             $table->id();
             $table->foreignId('line_id')->constrained()->cascadeOnDelete();
             $table->foreignId('activity_id')->constrained();
-            $table->unsignedInteger('quantity');
             $table->timestamps();
 
             $table->unique(['line_id', 'activity_id']);
