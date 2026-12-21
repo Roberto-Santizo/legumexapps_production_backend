@@ -28,4 +28,14 @@ class Line extends Model
     {
         return $this->hasMany(LineField::class);
     }
+
+    public function lineActivities()
+    {
+        return $this->hasMany(LineActivity::class);
+    }
+
+    public function positions()
+    {
+        return $this->hasMany(Position::class);
+    }
 }

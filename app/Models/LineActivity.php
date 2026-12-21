@@ -5,16 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
-#[Fillable(['line_sku_id', 'activity_id', 'quantity'])]
-class LineSkuActivity extends Model
+#[Fillable(['line_id', 'activity_id'])]
+class LineActivity extends Model
 {
-    protected $casts = [
-        'quantity' => 'integer',
-    ];
-
-    public function lineSku()
+    public function line()
     {
-        return $this->belongsTo(LineSku::class, 'line_sku_id');
+        return $this->belongsTo(Line::class);
     }
 
     public function activity()
