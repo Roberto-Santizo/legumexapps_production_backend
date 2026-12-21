@@ -13,7 +13,7 @@ use App\Providers\DraftWeeklyPlanTasks\DraftWeeklyPlanTasksProvider;
 use App\Providers\LineDependencies\LineDependenciesProvider;
 use App\Providers\LineFields\LineFieldsProvider;
 use App\Providers\Lines\LinesProvider;
-use App\Providers\LineSkuActivities\LineSkuActivitiesProvider;
+use App\Providers\LineActivities\LineActivitiesProvider;
 use App\Providers\LineSkus\LineSkusProvider;
 use App\Providers\PackingMaterials\PackingMaterialsProvider;
 use App\Providers\PackingMaterialTransactionItems\PackingMaterialTransactionItemsProvider;
@@ -53,7 +53,7 @@ return [
     DraftWeeklyPlansProvider::class,
     LineDependenciesProvider::class,
     LineFieldsProvider::class,
-    LineSkuActivitiesProvider::class,
+    LineActivitiesProvider::class,
     LineSkusProvider::class,
     LinesProvider::class,
     PackingMaterialTransactionItemsProvider::class,
