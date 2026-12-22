@@ -36,7 +36,7 @@ class WeeklyPlanTaskAssistantService implements WeeklyPlanTaskAssistantServiceIn
     /**
      * Relations needed to resolve WeeklyPlanTaskAssistantTaskResource without N+1.
      */
-    private const TASK_RELATIONS = ['performance.sku.client', 'performance.line', 'performance.positions', 'openTimeout', 'weeklyPlan'];
+    private const TASK_RELATIONS = ['performance.sku.client', 'performance.line', 'performance.line.positions', 'openTimeout', 'weeklyPlan'];
 
     /**
      * Keys accepted as task filters by the search, the filtered summaries and the pallet KPI report.
@@ -88,7 +88,7 @@ class WeeklyPlanTaskAssistantService implements WeeklyPlanTaskAssistantServiceIn
     {
         $task = $this->weeklyPlanTasksService->getWeeklyPlanTaskById($taskId);
 
-        return $task->employees()->with(['catalogPosition.activity', 'lineSkuActivity.activity'])->orderBy('name')->get();
+        return $task->employees()->with(['catalogPosition.activity', 'lineActivity.activity'])->orderBy('name')->get();
     }
 
     #[Override]

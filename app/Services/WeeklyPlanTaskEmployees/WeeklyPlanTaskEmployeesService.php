@@ -5,12 +5,12 @@ namespace App\Services\WeeklyPlanTaskEmployees;
 use App\Errors\BadRequestError;
 use App\Errors\NotFoundError;
 use App\Interfaces\BiometricQueries\BiometricQueriesServiceInterface;
-use App\Interfaces\LineSkuActivities\LineSkuActivitiesServiceInterface;
-use App\Interfaces\LineSkus\LineSkusServiceInterface;
+use App\Interfaces\LineActivities\LineActivitiesServiceInterface;
+use App\Interfaces\Lines\LinesServiceInterface;
 use App\Interfaces\WeeklyPlanTaskEmployees\WeeklyPlanTaskEmployeesServiceInterface;
 use App\Interfaces\WeeklyPlanTasks\WeeklyPlanTasksServiceInterface;
 use App\Models\Line;
-use App\Models\LineSkuActivity;
+use App\Models\LineActivity;
 use App\Models\Position;
 use App\Models\WeeklyPlanTask;
 use App\Models\WeeklyPlanTaskEmployee;
@@ -23,8 +23,8 @@ class WeeklyPlanTaskEmployeesService implements WeeklyPlanTaskEmployeesServiceIn
     public function __construct(
         private WeeklyPlanTasksServiceInterface $weeklyPlanTasksService,
         private BiometricQueriesServiceInterface $biometricQueriesService,
-        private LineSkuActivitiesServiceInterface $lineSkuActivitiesService,
-        private LineSkusServiceInterface $lineSkusService,
+        private LineActivitiesServiceInterface $lineActivitiesService,
+        private LinesServiceInterface $linesService,
     ) {}
 
     #[Override]
@@ -44,7 +44,7 @@ class WeeklyPlanTaskEmployeesService implements WeeklyPlanTaskEmployeesServiceIn
     public function getTaskEmployees(string $taskId)
     {
         $task = $this->weeklyPlanTasksService->getWeeklyPlanTaskById($taskId);
-        $employees = $task->employees()->with(['catalogPosition.activity', 'lineSkuActivity.activity'])->get();
+        $employees = $task->employees()->with(['catalogPosition.activity', 'lineActivity.activity'])->get();
 
         return $employees;
     }
@@ -56,16 +56,10 @@ class WeeklyPlanTaskEmployeesService implements WeeklyPlanTaskEmployeesServiceIn
         $line = $this->getTaskLine($task);
 
         $codes = array_column($data['employees'], 'position');
-        $positions = Position::where('line_sku_id', $task->line_sku_id)->whereIn('code', $codes)->get()->keyBy('code');
+        $positions = Position::where('line_id', $line->id)->whereIn('code', $codes)->get()->keyBy('code');
 
-        $lineSkuActivityIds = array_map('intval', array_column($data['employees'], 'line_sku_activity_id'));
-        $lineSkuActivities = LineSkuActivity::with('activity')->whereIn('id', array_unique($lineSkuActivityIds))->get()->keyBy('id');
-        $assignedCounts = $this->getAssignedCounts($task, $lineSkuActivities->keys());
-        $firtPosition = $task->performance->positions()->first();
-
-        if ($line->is_wildcard && ! $firtPosition) {
-            throw new BadRequestError('El SKU de línea debería de tener por lo menos una posición');
-        }
+        $lineActivityIds = array_map('intval', array_column($data['employees'], 'line_activity_id'));
+        $lineActivities = LineActivity::whereIn('id', array_unique($lineActivityIds))->get()->keyBy('id');
 
         $errors = [];
         $bulkData = [];
@@ -73,21 +67,12 @@ class WeeklyPlanTaskEmployeesService implements WeeklyPlanTaskEmployeesServiceIn
 
         foreach ($data['employees'] as $employee) {
             $position = $positions->get($employee['position']);
-            $lineSkuActivityId = (int) $employee['line_sku_activity_id'];
-            $lineSkuActivity = $lineSkuActivities->get($lineSkuActivityId);
-            $hasErrors = false;
+            $lineActivityId = (int) $employee['line_activity_id'];
+            $lineActivity = $lineActivities->get($lineActivityId);
 
-            if (! $line->is_wildcard && ! $position) {
-                $errors[] = "La posición '{$employee['position']}' no existe";
-                $hasErrors = true;
-            }
+            if (! $lineActivity) {
+                $errors[] = "La actividad de la línea '{$lineActivityId}' no existe";
 
-            if (! $lineSkuActivity) {
-                $errors[] = "La actividad de la línea '{$lineSkuActivityId}' no existe";
-                $hasErrors = true;
-            }
-
-            if ($hasErrors) {
                 continue;
             }
 
@@ -96,15 +81,12 @@ class WeeklyPlanTaskEmployeesService implements WeeklyPlanTaskEmployeesServiceIn
                 'code' => $employee['code'],
                 'name' => $employee['name'],
                 'position' => $employee['position'],
-                'position_id' => $line->is_wildcard ? $firtPosition->id : $position->id,
-                'line_sku_activity_id' => $lineSkuActivity->id,
+                'position_id' => $position?->id,
+                'line_activity_id' => $lineActivity->id,
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
         }
-
-        $lineSkuActivitiesOfTask = $lineSkuActivities->filter(fn (LineSkuActivity $lineSkuActivity) => $lineSkuActivity->line_sku_id === $task->line_sku_id);
-        array_push($errors, ...$this->collectQuotaErrors($lineSkuActivitiesOfTask, array_count_values($lineSkuActivityIds), $assignedCounts));
 
         if (! empty($errors)) {
             throw new BadRequestError(implode(PHP_EOL, $errors));
@@ -116,31 +98,31 @@ class WeeklyPlanTaskEmployeesService implements WeeklyPlanTaskEmployeesServiceIn
     }
 
     /**
-     * Active assignments of the line SKU's last finished task, to be reused as a confirmEmployees request.
+     * Active assignments of the line's last finished task, to be reused as a confirmEmployees request.
      *
      * @return Collection<int, WeeklyPlanTaskEmployee>
      */
     #[Override]
-    public function getLastEmployeesConfiguration(string $lineSkuId)
+    public function getLastEmployeesConfiguration(string $lineCode)
     {
-        $lineSku = $this->lineSkusService->getLineSkuById($lineSkuId);
+        $line = $this->linesService->getLineByCode($lineCode);
 
         $task = WeeklyPlanTask::whereNotNull('end_date')
-            ->where('line_sku_id', $lineSku->id)
+            ->whereHas('performance', fn ($query) => $query->where('line_id', $line->id))
             ->latest('end_date')
             ->latest('id')
             ->first();
 
         if (! $task) {
-            throw new NotFoundError('El SKU de línea no tiene tareas finalizadas');
+            throw new NotFoundError('La línea no tiene tareas finalizadas');
         }
 
         return $task->employees()->with('catalogPosition')->orderBy('id')->get();
     }
 
     /**
-     * Same as confirmEmployees, but each employee's line SKU activity is resolved from
-     * the task line SKU and the activity of the position found by its code.
+     * Same as confirmEmployees, but each employee's line activity is resolved from
+     * the task line and the activity of the position found by its code.
      *
      * @param  array{employees: array<int, array{code: string, name: string, position: string}>}  $data
      */
@@ -155,18 +137,16 @@ class WeeklyPlanTaskEmployeesService implements WeeklyPlanTaskEmployeesServiceIn
         }
 
         $codes = array_column($data['employees'], 'position');
-        $positions = Position::with('activity')->where('line_sku_id', $task->line_sku_id)->whereIn('code', $codes)->get()->keyBy('code');
+        $positions = Position::with('activity')->where('line_id', $line->id)->whereIn('code', $codes)->get()->keyBy('code');
 
         $activityIds = $positions->pluck('activity_id')->filter()->unique()->values();
-        $lineSkuActivities = LineSkuActivity::with('activity')
-            ->where('line_sku_id', $task->line_sku_id)
+        $lineActivities = LineActivity::where('line_id', $line->id)
             ->whereIn('activity_id', $activityIds)
             ->get()
             ->keyBy('activity_id');
 
         $errors = [];
         $bulkData = [];
-        $sentCounts = [];
         $now = now();
 
         foreach ($data['employees'] as $employee) {
@@ -184,15 +164,13 @@ class WeeklyPlanTaskEmployeesService implements WeeklyPlanTaskEmployeesServiceIn
                 continue;
             }
 
-            $lineSkuActivity = $lineSkuActivities->get($position->activity_id);
+            $lineActivity = $lineActivities->get($position->activity_id);
 
-            if (! $lineSkuActivity) {
-                $errors[] = "La actividad '{$position->activity?->name}' de la posición '{$position->code}' no está asignada al SKU de línea de la tarea";
+            if (! $lineActivity) {
+                $errors[] = "La actividad '{$position->activity?->name}' de la posición '{$position->code}' no está asignada a la línea de la tarea";
 
                 continue;
             }
-
-            $sentCounts[$lineSkuActivity->id] = ($sentCounts[$lineSkuActivity->id] ?? 0) + 1;
 
             $bulkData[] = [
                 'weekly_plan_task_id' => $task->id,
@@ -200,15 +178,11 @@ class WeeklyPlanTaskEmployeesService implements WeeklyPlanTaskEmployeesServiceIn
                 'name' => $employee['name'],
                 'position' => $employee['position'],
                 'position_id' => $position->id,
-                'line_sku_activity_id' => $lineSkuActivity->id,
+                'line_activity_id' => $lineActivity->id,
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
         }
-
-        $lineSkuActivitiesById = $lineSkuActivities->keyBy('id');
-        $assignedCounts = $this->getAssignedCounts($task, $lineSkuActivitiesById->keys());
-        array_push($errors, ...$this->collectQuotaErrors($lineSkuActivitiesById, $sentCounts, $assignedCounts));
 
         if (! empty($errors)) {
             throw new BadRequestError(implode(PHP_EOL, $errors));
@@ -236,7 +210,7 @@ class WeeklyPlanTaskEmployeesService implements WeeklyPlanTaskEmployeesServiceIn
     }
 
     /**
-     * @param  array{line_sku_activity_id: int}  $data
+     * @param  array{line_activity_id: int}  $data
      */
     #[Override]
     public function updateEmployeeActivity(string $assignmentId, array $data)
@@ -245,69 +219,16 @@ class WeeklyPlanTaskEmployeesService implements WeeklyPlanTaskEmployeesServiceIn
         $task = $assignment->task;
         $this->ensureTaskAcceptsEmployeeChanges($task);
 
-        $lineSkuActivity = $this->lineSkuActivitiesService->getLineSkuActivityById((string) $data['line_sku_activity_id']);
-        $activityName = $lineSkuActivity->activity->name;
+        $line = $this->getTaskLine($task);
+        $lineActivity = $this->lineActivitiesService->getLineActivityById((string) $data['line_activity_id']);
 
-        if ($lineSkuActivity->line_sku_id !== $task->line_sku_id) {
-            throw new BadRequestError("La actividad '{$activityName}' no pertenece al SKU de línea de la tarea");
+        if ($lineActivity->line_id !== $line->id) {
+            throw new BadRequestError("La actividad '{$lineActivity->activity->name}' no pertenece a la línea de la tarea");
         }
 
-        $assignedCount = $task->employees()
-            ->where('line_sku_activity_id', $lineSkuActivity->id)
-            ->whereKeyNot($assignment->id)
-            ->count();
-
-        if ($assignedCount + 1 > $lineSkuActivity->quantity) {
-            throw new BadRequestError("La actividad '{$activityName}' admite {$lineSkuActivity->quantity} personas y ya tiene {$assignedCount} asignadas");
-        }
-
-        $assignment->update(['line_sku_activity_id' => $lineSkuActivity->id]);
+        $assignment->update(['line_activity_id' => $lineActivity->id]);
 
         return null;
-    }
-
-    /**
-     * Active assignments of the task per line SKU activity.
-     *
-     * @param  Collection<int, int>  $lineSkuActivityIds
-     * @return Collection<int, int>
-     */
-    private function getAssignedCounts(WeeklyPlanTask $task, Collection $lineSkuActivityIds): Collection
-    {
-        return $task->employees()
-            ->whereIn('line_sku_activity_id', $lineSkuActivityIds)
-            ->selectRaw('line_sku_activity_id, count(*) as total')
-            ->groupBy('line_sku_activity_id')
-            ->pluck('total', 'line_sku_activity_id');
-    }
-
-    /**
-     * Quota errors for line SKU activities whose assigned plus sent employees exceed their quantity.
-     *
-     * @param  Collection<int, LineSkuActivity>  $lineSkuActivities  keyed by id
-     * @param  array<int, int>  $sentCounts  line_sku_activity_id => employees sent
-     * @param  Collection<int, int>  $assignedCounts  line_sku_activity_id => employees already assigned
-     * @return list<string>
-     */
-    private function collectQuotaErrors(Collection $lineSkuActivities, array $sentCounts, Collection $assignedCounts): array
-    {
-        $errors = [];
-
-        foreach ($sentCounts as $lineSkuActivityId => $sentCount) {
-            $lineSkuActivity = $lineSkuActivities->get($lineSkuActivityId);
-
-            if (! $lineSkuActivity) {
-                continue;
-            }
-
-            $assignedCount = (int) $assignedCounts->get($lineSkuActivityId, 0);
-
-            if ($assignedCount + $sentCount > $lineSkuActivity->quantity) {
-                $errors[] = "La actividad '{$lineSkuActivity->activity->name}' admite {$lineSkuActivity->quantity} personas; ya hay {$assignedCount} asignadas y se enviaron {$sentCount}";
-            }
-        }
-
-        return $errors;
     }
 
     /**

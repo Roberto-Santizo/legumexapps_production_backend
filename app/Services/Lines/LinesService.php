@@ -25,7 +25,7 @@ class LinesService implements LinesServiceInterface
     #[Override]
     public function getLines(Request $request, ?string $limit)
     {
-        $query = Line::query();
+        $query = Line::query()->withCount(['lineActivities', 'positions']);
         $skuId = $request->query('skuId');
 
         if ($skuId) {
@@ -63,7 +63,7 @@ class LinesService implements LinesServiceInterface
     #[Override]
     public function getLineByCode(string $code)
     {
-        $line = Line::where('code', '=', $code)->first();
+        $line = Line::withCount(['lineActivities', 'positions'])->where('code', '=', $code)->first();
         if (! $line) {
             throw new NotFoundError('La línea no existe');
         }

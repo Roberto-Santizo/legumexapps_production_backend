@@ -6,14 +6,14 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-#[Fillable(['code', 'activity_id', 'line_sku_id', 'status'])]
+#[Fillable(['code', 'activity_id', 'line_id', 'status'])]
 class Position extends Model
 {
     use HasFactory;
 
-    public function lineSku()
+    public function line()
     {
-        return $this->belongsTo(LineSku::class, 'line_sku_id');
+        return $this->belongsTo(Line::class);
     }
 
     public function activity()

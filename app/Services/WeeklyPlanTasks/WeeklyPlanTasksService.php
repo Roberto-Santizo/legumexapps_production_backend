@@ -53,7 +53,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
     public function getWeeklyPlanTasks(?string $limit, Request $request)
     {
         $query = WeeklyPlanTask::query();
-        $query->with(['performance', 'performance.sku', 'performance.line', 'performance.positions', 'openTimeout']);
+        $query->with(['performance', 'performance.sku', 'performance.line', 'performance.line.positions', 'openTimeout']);
         $query->withSum('performanceRecords', 'net_weight');
         $query->withSum('lotRecords', 'trimmed_lbs');
         $query->withSum('productRecords', 'net_weight');
@@ -227,7 +227,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
             return $newTaskIds;
         });
 
-        return WeeklyPlanTask::whereIn('id', $newTaskIds)->with(['performance.sku', 'performance.line', 'performance.positions', 'openTimeout'])->withSum('performanceRecords', 'net_weight')->withSum('lotRecords', 'trimmed_lbs')->withSum('productRecords', 'net_weight')->withSum('timeouts', 'duration_hours')->get();
+        return WeeklyPlanTask::whereIn('id', $newTaskIds)->with(['performance.sku', 'performance.line', 'performance.line.positions', 'openTimeout'])->withSum('performanceRecords', 'net_weight')->withSum('lotRecords', 'trimmed_lbs')->withSum('productRecords', 'net_weight')->withSum('timeouts', 'duration_hours')->get();
     }
 
     /**
@@ -400,7 +400,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 
     public function endWeeklyPlanPalletTask(mixed $task, array $data)
     {
-        $boxes_per_pallet  = $task->performance->sku->boxes_per_pallet;
+        $boxes_per_pallet = $task->performance->sku->boxes_per_pallet;
         if ($task->performanceRecords->count() == 0) {
             throw new BadRequestError('La tarea no cuenta con tomas de rendimientos asociados');
         }
@@ -479,6 +479,9 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
             'performance.sku.packingMaterialItems.item',
             'timeouts' => fn ($query) => $query->orderBy('start_date')->orderBy('id'),
             'timeouts.timeout',
+            'performance.line.lineActivities.activity',
+            'employees.lineActivity.activity',
+            'employees.catalogPosition',
         ]);
 
         $captureType = $task->performance?->line?->capture_type;

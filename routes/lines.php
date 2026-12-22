@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\LineActivitiesController;
 use App\Http\Controllers\LineDependenciesController;
 use App\Http\Controllers\LineFieldsController;
 use App\Http\Controllers\LinesController;
@@ -26,4 +27,8 @@ Route::middleware('jwt.auth')->group(function () {
     Route::post('/lines/{code}/fields', [LineFieldsController::class, 'assignField'])->middleware('permission:lines.manage');
     Route::patch('/line-fields/{id}', [LineFieldsController::class, 'updateField'])->middleware('permission:lines.manage');
     Route::delete('/line-fields/{id}', [LineFieldsController::class, 'removeField'])->middleware('permission:lines.manage');
+
+    Route::get('/lines/{code}/activities', [LineActivitiesController::class, 'activities'])->middleware('permission:lines.view');
+    Route::post('/lines/{code}/activities', [LineActivitiesController::class, 'assignActivity'])->middleware('permission:lines.manage');
+    Route::delete('/line-activities/{id}', [LineActivitiesController::class, 'removeActivity'])->middleware('permission:lines.manage');
 });

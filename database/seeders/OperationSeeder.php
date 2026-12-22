@@ -136,7 +136,7 @@ class OperationSeeder extends Seeder
         $this->timeoutIds = Timeout::pluck('id', 'name')->all();
         $this->recipient = Recipient::firstOrCreate(['name' => 'Canasta'], ['weight' => 2.5, 'created_by' => $userId]);
 
-        $lines = Line::with('lineFields.captureField')->whereIn('code', array_keys(self::LINE_DAYS))->get()->keyBy('code');
+        $lines = Line::with(['lineFields.captureField', 'lineActivities', 'positions'])->whereIn('code', array_keys(self::LINE_DAYS))->get()->keyBy('code');
 
         DB::transaction(function () use ($lines): void {
             $lineSkus = $this->usableLineSkus($lines);
@@ -188,14 +188,13 @@ class OperationSeeder extends Seeder
     }
 
     /**
-     * Active SKUs of the line able to size a task, those with activity quotas first. Pallet lines also need boxes per pallet.
+     * Active SKUs of the line able to size a task. Pallet lines also need boxes per pallet.
      *
      * @return Collection<int, LineSku>
      */
     private function lineSkus(Line $line): Collection
     {
-        return LineSku::with(['sku', 'lineSkuActivities', 'positions'])
-            ->withCount('lineSkuActivities')
+        return LineSku::with('sku')
             ->where('line_id', $line->id)
             ->where('status', true)
             ->where('lbs_performance', '>', 0)
@@ -206,7 +205,6 @@ class OperationSeeder extends Seeder
                     $query->where('boxes_per_pallet', '>', 0);
                 }
             })
-            ->orderByDesc('line_sku_activities_count')
             ->orderBy('id')
             ->limit(self::MAX_SKUS_PER_LINE)
             ->get();
@@ -279,7 +277,7 @@ class OperationSeeder extends Seeder
 
         if ($status >= self::STATUS_READY) {
             $assignedAt = $this->notAfterNow($operationDate->subDay()->setTime(17, $this->random->getInt(0, 59)));
-            $this->assignCrew($taskId, $line, $lineSku, $assignedAt);
+            $this->assignCrew($taskId, $line, $assignedAt);
         }
 
         if ($status >= self::STATUS_IN_PROGRESS) {
@@ -585,20 +583,16 @@ class OperationSeeder extends Seeder
     }
 
     /**
-     * Crew filling every activity quota of the line SKU with its positions, as WeeklyPlanTaskEmployeesService does.
-     * Line SKUs without quotas get an unassigned crew of 6–10 people.
+     * One employee per line position, with the line activity of the position's activity, as WeeklyPlanTaskEmployeesService does.
+     * Lines without positions get an unassigned crew of 6–10 people.
      */
-    private function assignCrew(int $taskId, Line $line, LineSku $lineSku, CarbonImmutable $assignedAt): void
+    private function assignCrew(int $taskId, Line $line, CarbonImmutable $assignedAt): void
     {
-        $positionsByActivity = $lineSku->positions->groupBy('activity_id');
-        $firstPosition = $lineSku->positions->first();
-        $slots = [];
-
-        foreach ($lineSku->lineSkuActivities as $lineSkuActivity) {
-            for ($seat = 0; $seat < $lineSkuActivity->quantity; $seat++) {
-                $slots[] = [$lineSkuActivity->id, $positionsByActivity->get($lineSkuActivity->activity_id)?->get($seat)];
-            }
-        }
+        $lineActivityIds = $line->lineActivities->pluck('id', 'activity_id');
+        $firstPosition = $line->positions->first();
+        $slots = $line->positions
+            ->map(fn (Position $position): array => [$lineActivityIds->get($position->activity_id), $position])
+            ->all();
 
         if ($slots === []) {
             $slots = array_fill(0, $this->random->getInt(6, 10), [null, null]);
@@ -606,7 +600,7 @@ class OperationSeeder extends Seeder
 
         $crew = $this->random->shuffleArray($this->crewPool($line));
 
-        foreach ($slots as $index => [$lineSkuActivityId, $position]) {
+        foreach ($slots as $index => [$lineActivityId, $position]) {
             /** @var Position|null $position */
             $employee = $crew[$index % count($crew)];
 
@@ -616,7 +610,7 @@ class OperationSeeder extends Seeder
                 'name' => $employee['name'],
                 'position' => $position?->code ?? sprintf('%s%03d', $line->code, $index + 1),
                 'position_id' => $position?->id ?? ($line->is_wildcard ? $firstPosition?->id : null),
-                'line_sku_activity_id' => $lineSkuActivityId,
+                'line_activity_id' => $lineActivityId,
             ], $assignedAt);
         }
     }

@@ -8,9 +8,9 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable(['name', 'unit'])]
 class Activity extends Model
 {
-    public function lineSkuActivities()
+    public function lineActivities()
     {
-        return $this->hasMany(LineSkuActivity::class);
+        return $this->hasMany(LineActivity::class);
     }
 
     public function positions()
