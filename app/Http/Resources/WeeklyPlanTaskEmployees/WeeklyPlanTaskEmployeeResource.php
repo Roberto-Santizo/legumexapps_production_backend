@@ -19,7 +19,7 @@ class WeeklyPlanTaskEmployeeResource extends JsonResource
             'name' => $this->name,
             'code' => $this->code,
             'position_id' => $this->position_id,
-            'position' => $this->catalogPosition?->code,
+            'position' => $this->position ?? $this->catalogPosition?->code,
             'position_activity' => $this->catalogPosition?->activity?->name,
             'line_activity_id' => $this->line_activity_id,
             'activity' => $this->lineActivity?->activity?->name,

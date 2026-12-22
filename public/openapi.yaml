@@ -3068,8 +3068,9 @@ paths:
         (`code`, `name`, `position`, `line_activity_id`), tomados normalmente de
         `GET /weekly-plan-tasks/{id}/availableEmployees` y `GET /lines/{code}/activities`.
 
-        `position` es el **código** de una posición (`positions.code`) de la **línea de la tarea**
-        (`performance.line_id`); el backend guarda la FK `position_id`.
+        `position` se busca por **código** (`positions.code`) en la **línea de la tarea**
+        (`performance.line_id`), sea o no comodín. Si existe, se guarda la FK `position_id`; si no existe
+        (o es de otra línea), `position_id` queda en `null` sin error. El texto enviado siempre se guarda.
         `line_activity_id` es el id de la actividad de línea (`line_activities`) que realiza el empleado.
 
         **Sin cupos**: no se valida cuántos empleados hay por actividad.
@@ -3077,10 +3078,7 @@ paths:
         Validaciones (posiciones y actividades se resuelven con un número fijo de consultas):
 
         - Tarea sin línea → `400` `La tarea no tiene una línea asignada`.
-        - Línea comodín sin posiciones → `400` `La línea debería de tener por lo menos una posición`.
-          En líneas comodín no se valida `position`; se guarda la primera posición de la línea.
-        - Por empleado: `La posición 'X' no existe` (un código de otra línea cuenta como inexistente),
-          `La actividad de la línea 'N' no existe`.
+        - Por empleado: `La actividad de la línea 'N' no existe`.
 
         Todos los errores se acumulan en un único `400` (separados por salto de línea) y no se inserta
         nada ni cambia el status.
@@ -3107,7 +3105,7 @@ paths:
                     properties:
                       code: { type: string, description: Código del empleado (biométrico) }
                       name: { type: string, description: Nombre completo }
-                      position: { type: string, description: Código de la posición (`positions.code`); debe existir en la línea de la tarea }
+                      position: { type: string, description: 'Código de la posición (`positions.code`); si no existe en la línea de la tarea, `position_id` queda en `null`' }
                       line_activity_id: { type: integer, description: ID de la actividad de línea (`line_activities`) que realiza el empleado }
             example:
               employees:
@@ -3126,13 +3124,13 @@ paths:
                       data: { type: 'null' }
         '400':
           description: |
-            Tarea sin línea, o errores de posición o actividad (mensajes acumulados, uno por línea)
+            Tarea sin línea, o errores de actividad (mensajes acumulados, uno por línea)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ApiError' }
               example:
                 statusCode: 400
-                message: "La posición 'X1' no existe\nLa actividad de la línea '99' no existe"
+                message: "La actividad de la línea '98' no existe\nLa actividad de la línea '99' no existe"
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
@@ -5126,9 +5124,9 @@ components:
         id: { type: integer }
         name: { type: string }
         code: { type: string }
-        position_id: { type: [integer, 'null'], description: FK a `positions`; null solo en filas históricas sin posición coincidente }
-        position: { type: [string, 'null'], description: Código de la posición (`positions.code`) }
-        position_activity: { type: [string, 'null'], description: 'Actividad de la posición desde el catálogo (`positions.activity_id` → `activities.name`); null si la posición no tiene actividad' }
+        position_id: { type: [integer, 'null'], description: 'FK a `positions`; null si el código enviado no existe en la línea de la tarea' }
+        position: { type: [string, 'null'], description: 'Posición enviada al confirmar; en filas históricas sin ese dato, el código de `position_id`' }
+        position_activity: { type: [string, 'null'], description: 'Actividad de la posición desde el catálogo (`positions.activity_id` → `activities.name`); null si la posición no tiene actividad o `position_id` es null' }
         line_activity_id: { type: [integer, 'null'], description: 'FK a `line_activities` (actividad de línea que realiza el empleado); nullable' }
         activity: { type: [string, 'null'], description: 'Nombre de la actividad del catálogo (`activities.name`). Antes de SPEC 16 era la actividad de la posición, hoy en `position_activity`' }
         unit: { type: [string, 'null'], description: Unidad de la actividad (`activities.unit`) }

@@ -60,11 +60,6 @@ class WeeklyPlanTaskEmployeesService implements WeeklyPlanTaskEmployeesServiceIn
 
         $lineActivityIds = array_map('intval', array_column($data['employees'], 'line_activity_id'));
         $lineActivities = LineActivity::whereIn('id', array_unique($lineActivityIds))->get()->keyBy('id');
-        $firstPosition = $line->positions()->first();
-
-        if ($line->is_wildcard && ! $firstPosition) {
-            throw new BadRequestError('La línea debería de tener por lo menos una posición');
-        }
 
         $errors = [];
         $bulkData = [];
@@ -74,19 +69,10 @@ class WeeklyPlanTaskEmployeesService implements WeeklyPlanTaskEmployeesServiceIn
             $position = $positions->get($employee['position']);
             $lineActivityId = (int) $employee['line_activity_id'];
             $lineActivity = $lineActivities->get($lineActivityId);
-            $hasErrors = false;
-
-            if (! $line->is_wildcard && ! $position) {
-                $errors[] = "La posición '{$employee['position']}' no existe";
-                $hasErrors = true;
-            }
 
             if (! $lineActivity) {
                 $errors[] = "La actividad de la línea '{$lineActivityId}' no existe";
-                $hasErrors = true;
-            }
 
-            if ($hasErrors) {
                 continue;
             }
 
@@ -95,7 +81,7 @@ class WeeklyPlanTaskEmployeesService implements WeeklyPlanTaskEmployeesServiceIn
                 'code' => $employee['code'],
                 'name' => $employee['name'],
                 'position' => $employee['position'],
-                'position_id' => $line->is_wildcard ? $firstPosition->id : $position->id,
+                'position_id' => $position?->id,
                 'line_activity_id' => $lineActivity->id,
                 'created_at' => $now,
                 'updated_at' => $now,
