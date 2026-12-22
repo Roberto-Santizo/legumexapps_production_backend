@@ -10,6 +10,7 @@ use App\Errors\NotFoundError;
 use App\Helpers\MailHandler;
 use App\Interfaces\WeeklyPlanTasks\WeeklyPlanTasksServiceInterface;
 use App\Mail\PackingMaterialReturnRequired;
+use App\Mail\WeeklyPlanTaskChanged;
 use App\Mail\WeeklyPlanTasksOperationDateAssigned;
 use App\Models\LineField;
 use App\Models\LineSku;
@@ -24,6 +25,11 @@ use Override;
 
 class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 {
+    /**
+     * Hour of the day (0-23, app timezone) from which creating a task sends the notification email.
+     */
+    private const CREATED_MAIL_FROM_HOUR = 15;
+
     public function __construct(private PackingMaterialReturnCalculator $packingMaterialReturnCalculator) {}
 
     #[Override]
@@ -46,7 +52,37 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 
         $weeklyPlanTask = WeeklyPlanTask::create($payload);
 
+        if (now(config('app.timezone'))->hour >= self::CREATED_MAIL_FROM_HOUR) {
+            $this->notifyWeeklyPlanTaskCreated($weeklyPlanTask, $performance, $user->name);
+        }
+
         return $weeklyPlanTask;
+    }
+
+    /**
+     * Email the weekly plan task recipients the initial values of a newly created task.
+     * Relations are queried apart from the task so they do not leak into the endpoint response.
+     */
+    private function notifyWeeklyPlanTaskCreated(WeeklyPlanTask $task, LineSku $performance, string $userName): void
+    {
+        $weeklyPlan = $task->weeklyPlan()->first();
+
+        $changes = array_map(fn (string $field): array => [
+            'field' => $field,
+            'old' => null,
+            'new' => $task->{$field} === null ? null : (string) $task->{$field},
+        ], WeeklyPlanTask::LOGGED_FIELDS);
+
+        MailHandler::notifyWeeklyPlanTaskRecipients(new WeeklyPlanTaskChanged(
+            'created',
+            $task->id,
+            $userName,
+            now(config('app.timezone')),
+            $changes,
+            $weeklyPlan ? "Semana {$weeklyPlan->week} · {$weeklyPlan->year}" : null,
+            $performance->sku?->product_name,
+            $performance->line?->name,
+        ));
     }
 
     #[Override]

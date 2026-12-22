@@ -11,7 +11,7 @@ use App\Models\WeeklyPlanTaskLog;
 class WeeklyPlanTaskObserver
 {
     /**
-     * Whether the individual change email is sent on create and update.
+     * Whether the individual change email is sent on update.
      */
     public static bool $sendsMail = true;
 
@@ -38,7 +38,7 @@ class WeeklyPlanTaskObserver
     }
 
     /**
-     * Handle the WeeklyPlanTask "created" event.
+     * Handle the WeeklyPlanTask "created" event. The creation email is sent by WeeklyPlanTasksService::createWeeklyPlanTask.
      */
     public function created(WeeklyPlanTask $weeklyPlanTask): void
     {
@@ -50,33 +50,6 @@ class WeeklyPlanTaskObserver
             'old_value' => null,
             'new_value' => null,
         ]);
-
-        if (! self::$sendsMail) {
-            return;
-        }
-
-        $changes = [];
-
-        foreach (WeeklyPlanTask::LOGGED_FIELDS as $field) {
-            $changes[] = [
-                'field' => $field,
-                'old' => null,
-                'new' => $this->stringifyValue($weeklyPlanTask->{$field}),
-            ];
-        }
-
-        $mailContext = $this->mailContext($weeklyPlanTask);
-
-        MailHandler::notifyWeeklyPlanTaskRecipients(new WeeklyPlanTaskChanged(
-            'created',
-            $weeklyPlanTask->id,
-            auth()->user()->name,
-            now(),
-            $changes,
-            $mailContext['weeklyPlan'],
-            $mailContext['productName'],
-            $mailContext['lineName'],
-        ));
     }
 
     /**

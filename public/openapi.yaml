@@ -2612,7 +2612,7 @@ paths:
     post:
       tags: [WeeklyPlanTasks]
       summary: Crear tarea de plan semanal
-      description: '`pallets` y `hours` se calculan a partir del rendimiento y el SKU.'
+      description: '`pallets` y `hours` se calculan a partir del rendimiento y el SKU. Notifica por correo solo si la tarea se crea a partir de las 15:00 (America/Guatemala).'
       requestBody:
         required: true
         content:
