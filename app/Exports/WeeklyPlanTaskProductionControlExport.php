@@ -5,7 +5,9 @@ namespace App\Exports;
 use App\Enums\CaptureFieldDataType;
 use App\Enums\CaptureType;
 use App\Models\CaptureField;
+use App\Models\LineActivity;
 use App\Models\WeeklyPlanTask;
+use App\Models\WeeklyPlanTaskEmployee;
 use App\Models\WeeklyPlanTaskGrnRecord;
 use App\Models\WeeklyPlanTaskProductRecord;
 use Carbon\CarbonInterface;
@@ -13,6 +15,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\WithEvents;
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -25,10 +28,11 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Throwable;
 
 /**
- * "Control de Unidades de Producción" de una tarea: encabezado, producción de la línea según su capture_type,
- * tiempos ineficientes y material de empaque. El layout se arma desde código en AfterSheet.
+ * "Control de Unidades de Producción" de una tarea: encabezado, tripulación, producción de la línea según su
+ * capture_type, tiempos ineficientes y material de empaque. El layout se arma desde código en AfterSheet.
+ * Una segunda hoja lleva el detalle de la tripulación (WeeklyPlanTaskCrewExport).
  */
-class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
+class WeeklyPlanTaskProductionControlExport implements WithEvents, WithMultipleSheets, WithTitle
 {
     private const FIRST_COLUMN = 2;
 
@@ -53,6 +57,8 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
     private const NO_OPERATION_DATE = 'SIN PROGRAMACIÓN';
 
     private const HEADER_LAST_ROW = 11;
+
+    public const NO_ACTIVITY = 'SIN ACTIVIDAD';
 
     /**
      * Claves de producción numéricas que no tiene sentido sumar en la fila TOTAL.
@@ -83,6 +89,16 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
     }
 
     /**
+     * Esta misma clase arma la hoja principal; la segunda es el detalle de la tripulación.
+     *
+     * @return array<int, object>
+     */
+    public function sheets(): array
+    {
+        return [$this, new WeeklyPlanTaskCrewExport($this->task->employees)];
+    }
+
+    /**
      * @return array<class-string, callable>
      */
     public function registerEvents(): array
@@ -101,6 +117,7 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
         $this->writeHeader($sheet);
 
         $row = self::HEADER_LAST_ROW + 2;
+        $row = $this->writeCrewSection($sheet, $row);
         $row = $this->writeProductionSection($sheet, $row, $productionColumns);
         $row = $this->writeTimeoutsSection($sheet, $row);
         $this->writePackingMaterialSection($sheet, $row);
@@ -251,7 +268,58 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
     }
 
     /**
-     * Sección 1: una fila por toma de la relación del capture_type de la línea, más la fila TOTAL.
+     * Sección 1: una fila por actividad de la tripulación con su cantidad de personal asignado a la tarea.
+     */
+    private function writeCrewSection(Worksheet $sheet, int $row): int
+    {
+        $headings = ['ACTIVIDAD', '# PERSONAL ASIGNADO'];
+        $lastColumn = self::FIRST_COLUMN + count($headings) - 1;
+
+        $this->writeSectionTitle($sheet, $row, $lastColumn, trim("1. TRIPULACIÓN {$this->task->performance?->line?->name}"));
+        $headerRow = $row + 2;
+        $this->writeTableHeader($sheet, $headerRow, $headings);
+
+        $currentRow = $headerRow;
+        foreach ($this->crewRows() as $crewRow) {
+            $currentRow++;
+            $this->writeValue($sheet, $this->cell(self::FIRST_COLUMN, $currentRow), $crewRow['activity']);
+            $this->writeValue($sheet, $this->cell(self::FIRST_COLUMN + 1, $currentRow), $crewRow['assigned'], self::INTEGER_FORMAT);
+        }
+
+        $this->styleTable($sheet, $headerRow, $currentRow, $lastColumn, hasTotalRow: false);
+
+        return $currentRow + 2;
+    }
+
+    /**
+     * Actividades de la línea (también las que no tienen personal) más las de otras líneas que tenga el personal de la
+     * tarea, ordenadas por nombre. El personal sin actividad se cuenta al final en SIN ACTIVIDAD.
+     *
+     * @return Collection<int, array{activity: string, assigned: int}>
+     */
+    private function crewRows(): Collection
+    {
+        [$withActivity, $withoutActivity] = $this->task->employees
+            ->partition(fn (WeeklyPlanTaskEmployee $employee): bool => $employee->lineActivity !== null);
+        $assignedByActivity = $withActivity->countBy(fn (WeeklyPlanTaskEmployee $employee): int => $employee->lineActivity->activity_id);
+
+        $rows = collect($this->task->performance?->line?->lineActivities)
+            ->concat($withActivity->pluck('lineActivity'))
+            ->unique('activity_id')
+            ->map(fn (LineActivity $lineActivity): array => [
+                'activity' => $lineActivity->activity->name,
+                'assigned' => $assignedByActivity->get($lineActivity->activity_id, 0),
+            ])
+            ->sortBy('activity')
+            ->values();
+
+        return $withoutActivity->isEmpty()
+            ? $rows
+            : $rows->push(['activity' => self::NO_ACTIVITY, 'assigned' => $withoutActivity->count()]);
+    }
+
+    /**
+     * Sección 2: una fila por toma de la relación del capture_type de la línea, más la fila TOTAL.
      *
      * @param  array<int, array{label: string, key: string, is_system: bool, data_type: CaptureFieldDataType}>  $columns
      */
@@ -265,7 +333,7 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
             default => $this->task->getRelation($captureType->recordsRelation()),
         };
 
-        $this->writeSectionTitle($sheet, $row, $lastColumn, '1. PRODUCCIÓN LÍNEA');
+        $this->writeSectionTitle($sheet, $row, $lastColumn, '2. PRODUCCIÓN LÍNEA');
         $headerRow = $row + 2;
         $this->writeTableHeader($sheet, $headerRow, array_column($columns, 'label'));
 
@@ -338,7 +406,7 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
     }
 
     /**
-     * Sección 2: una fila por tiempo muerto de la tarea (ya ordenados por inicio), más la fila TOTAL de horas.
+     * Sección 3: una fila por tiempo muerto de la tarea (ya ordenados por inicio), más la fila TOTAL de horas.
      */
     private function writeTimeoutsSection(Worksheet $sheet, int $row): int
     {
@@ -346,7 +414,7 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
         $lastColumn = self::FIRST_COLUMN + count($headings) - 1;
         $hoursColumn = self::FIRST_COLUMN + 3;
 
-        $this->writeSectionTitle($sheet, $row, $lastColumn, '2. TIEMPOS INEFICIENTES');
+        $this->writeSectionTitle($sheet, $row, $lastColumn, '3. TIEMPOS INEFICIENTES');
         $headerRow = $row + 2;
         $this->writeTableHeader($sheet, $headerRow, $headings);
 
@@ -370,7 +438,7 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
     }
 
     /**
-     * Sección 3: una fila por item de la receta de empaque del SKU. CONSUMO es la receta teórica; los daños y el
+     * Sección 4: una fila por item de la receta de empaque del SKU. CONSUMO es la receta teórica; los daños y el
      * tipo se llenan a mano y % DESPERDICIO se recalcula con fórmula.
      */
     private function writePackingMaterialSection(Worksheet $sheet, int $row): int
@@ -381,7 +449,7 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithTitle
         $recipeItems = $sku?->packingMaterialItems ?? collect();
         $boxes = $this->task->status == WeeklyPlanTask::STATUS_FINISHED ? $this->task->produced_boxes : $this->task->boxes;
 
-        $this->writeSectionTitle($sheet, $row, $lastColumn, '3. MATERIAL DE EMPAQUE');
+        $this->writeSectionTitle($sheet, $row, $lastColumn, '4. MATERIAL DE EMPAQUE');
         $headerRow = $row + 2;
         $this->writeTableHeader($sheet, $headerRow, $headings);
 

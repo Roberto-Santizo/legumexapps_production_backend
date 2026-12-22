@@ -479,6 +479,9 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
             'performance.sku.packingMaterialItems.item',
             'timeouts' => fn ($query) => $query->orderBy('start_date')->orderBy('id'),
             'timeouts.timeout',
+            'performance.line.lineActivities.activity',
+            'employees.lineActivity.activity',
+            'employees.catalogPosition',
         ]);
 
         $captureType = $task->performance?->line?->capture_type;
