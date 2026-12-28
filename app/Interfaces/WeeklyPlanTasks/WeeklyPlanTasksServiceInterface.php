@@ -17,6 +17,8 @@ interface WeeklyPlanTasksServiceInterface
 
     public function updateWeeklyPlanTaskById(array $data, string $id);
 
+    public function updateWeeklyPlanTaskStatus(string $id, int $status): WeeklyPlanTask;
+
     public function deleteWeeklyPlanTaskById(string $id);
 
     public function assignOperationDate(array $tasksIds, string $operationDate);

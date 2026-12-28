@@ -1366,6 +1366,7 @@ paths:
             schema: { $ref: '#/components/schemas/LineSkuInput' }
       responses:
         '201': { $ref: '#/components/responses/CreatedModel' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '500': { $ref: '#/components/responses/ServerError' }
@@ -1427,6 +1428,7 @@ paths:
                     status: { type: [boolean, 'null'] }
       responses:
         '200': { $ref: '#/components/responses/TrueData' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
@@ -2926,6 +2928,47 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
+  /weekly-plan-tasks/{id}/status:
+    patch:
+      tags: [WeeklyPlanTasks]
+      summary: Actualizar el status de una tarea de plan semanal
+      description: |
+        Corrección manual: permite pasar de cualquier status a cualquier otro. Solo modifica `status`; no toca
+        fechas, producción ni personal, y no envía correos. Para el flujo normal usar `/start` y `/end`.
+
+        Efectos de saltarse el flujo (no se bloquean):
+        - Pasar a `5` sin `/end` deja `end_date` y la producción sin registrar.
+        - Sacar de `4` una tarea con tiempo muerto abierto impide cerrarlo hasta volver a `4`.
+        - Regresar a `2` una tarea con personal asignado: confirmar personal responde `400`.
+
+        Requiere permiso `weekly-plan-tasks.update-status`.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: integer, enum: [1, 2, 3, 4, 5] }
+      responses:
+        '200':
+          description: Estado de la Tarea Actualizado Correctamente
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      data: { $ref: '#/components/schemas/WeeklyPlanTask' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
         '500': { $ref: '#/components/responses/ServerError' }
 
   /weekly-plan-tasks/{id}/start:

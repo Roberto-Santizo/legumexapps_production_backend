@@ -116,6 +116,7 @@ class PermissionSeeder extends Seeder
             'weekly-plan-tasks.view',
             'weekly-plan-tasks.manage',
             'weekly-plan-tasks.execute',
+            'weekly-plan-tasks.update-status',
             'weekly-plan-tasks.production-control',
             'weekly-plan-task-assistant.use',
             'weekly-plan-task-grn-records.update',
