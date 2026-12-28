@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\DraftWeeklyPlans\ConfirmDraftWeeklyPlan;
+use App\Exports\DraftWeeklyPlanTasksExport;
 use App\Helpers\ResponseHandler;
 use App\Http\Requests\DraftWeeklyPlans\CreateDraftWeeklyPlanRequest;
 use App\Http\Requests\DraftWeeklyPlans\UpdateDraftWeeklyPlanRequest;
@@ -12,6 +13,7 @@ use App\Http\Resources\DraftWeeklyPlans\PaginatedDraftWeeklyPlansResource;
 use App\Http\Resources\DraftWeeklyPlans\RawMaterialNecessityResource;
 use App\Interfaces\DraftWeeklyPlans\DraftWeeklyPlansServiceInterface;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
 
 class DraftWeeklyPlansController extends Controller
 {
@@ -111,6 +113,21 @@ class DraftWeeklyPlansController extends Controller
             $tasks = $service->getHoursPerLine($id);
 
             return ResponseHandler::success($tasks, 'Horas Por linea obtenidas correctamente', 200);
+        } catch (\Throwable $th) {
+            return ResponseHandler::error($th);
+        }
+    }
+
+    public function exportTasks(string $id, DraftWeeklyPlansServiceInterface $service)
+    {
+        try {
+            $data = $service->getDraftWeeklyPlanTasksForExport($id);
+            $plan = $data['plan'];
+
+            return Excel::download(
+                new DraftWeeklyPlanTasksExport($data['tasks']),
+                "Planificación Borrador {$plan->week}-{$plan->year}.xlsx"
+            );
         } catch (\Throwable $th) {
             return ResponseHandler::error($th);
         }

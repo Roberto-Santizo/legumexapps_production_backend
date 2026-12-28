@@ -9,6 +9,7 @@ use App\Interfaces\LineSkus\LineSkusServiceInterface;
 use App\Models\Line;
 use App\Models\LineSku;
 use App\Models\Sku;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
@@ -19,7 +20,11 @@ class LineSkusService implements LineSkusServiceInterface
     #[Override]
     public function createLineSku(array $data)
     {
-        $newLineSku = LineSku::create($data);
+        try {
+            $newLineSku = LineSku::create($data);
+        } catch (UniqueConstraintViolationException) {
+            throw new BadRequestError('Ya existe un registro con ese SKU y esa línea');
+        }
 
         return $newLineSku;
     }
@@ -77,7 +82,12 @@ class LineSkusService implements LineSkusServiceInterface
     public function updateLineSkuById(string $id, array $data)
     {
         $lineSku = $this->getLineSkuById($id);
-        $lineSku->update($data);
+
+        try {
+            $lineSku->update($data);
+        } catch (UniqueConstraintViolationException) {
+            throw new BadRequestError('Ya existe un registro con ese SKU y esa línea');
+        }
 
         return true;
     }

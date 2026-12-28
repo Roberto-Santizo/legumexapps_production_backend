@@ -115,7 +115,8 @@ class DraftWeeklyPlanTasksService implements DraftWeeklyPlanTasksServiceInterfac
         }
 
         $totalLbs = $data['boxes'] * $performance->sku->presentation;
+        $lbs_performance = $performance->lbs_performance;
 
-        return $totalLbs / $performance->lbs_performance;
+        return  $lbs_performance > 0 ? $totalLbs / $performance->lbs_performance : 0;
     }
 }

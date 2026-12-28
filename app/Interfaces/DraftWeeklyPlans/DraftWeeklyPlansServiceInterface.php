@@ -2,7 +2,10 @@
 
 namespace App\Interfaces\DraftWeeklyPlans;
 
+use App\Models\DraftWeeklyPlan;
+use App\Models\DraftWeeklyPlanTask;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 interface DraftWeeklyPlansServiceInterface
 {
@@ -19,4 +22,9 @@ interface DraftWeeklyPlansServiceInterface
     public function confirmDraftWeeklyPlanById(string $id);
 
     public function getHoursPerLine(string $id);
+
+    /**
+     * @return array{plan: DraftWeeklyPlan, tasks: Collection<int, DraftWeeklyPlanTask>}
+     */
+    public function getDraftWeeklyPlanTasksForExport(string $id): array;
 }

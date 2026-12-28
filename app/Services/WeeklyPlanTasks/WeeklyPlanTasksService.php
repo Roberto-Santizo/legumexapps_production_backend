@@ -162,6 +162,18 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
         return true;
     }
 
+    /**
+     * Manual correction of the task status: any status can be set from any other, and nothing else is modified.
+     */
+    #[Override]
+    public function updateWeeklyPlanTaskStatus(string $id, int $status): WeeklyPlanTask
+    {
+        $weeklyPlanTask = $this->getWeeklyPlanTaskById($id);
+        $weeklyPlanTask->update(['status' => $status]);
+
+        return $weeklyPlanTask;
+    }
+
     #[Override]
     public function deleteWeeklyPlanTaskById(string $id)
     {

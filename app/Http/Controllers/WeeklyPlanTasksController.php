@@ -9,6 +9,7 @@ use App\Http\Requests\WeeklyPlanTasks\CreateWeeklyPlanTaskRequest;
 use App\Http\Requests\WeeklyPlanTasks\EndWeeklyPlanTaskRequest;
 use App\Http\Requests\WeeklyPlanTasks\SplitWeeklyPlanTaskRequest;
 use App\Http\Requests\WeeklyPlanTasks\UpdateWeeklyPlanTaskRequest;
+use App\Http\Requests\WeeklyPlanTasks\UpdateWeeklyPlanTaskStatusRequest;
 use App\Http\Resources\WeeklyPlanTasks\PaginatedWeeklyPlanTasksResource;
 use App\Http\Resources\WeeklyPlanTasks\WeeklyPlanTaskPackingMaterialItemResource;
 use App\Http\Resources\WeeklyPlanTasks\WeeklyPlanTaskPackingMaterialReturnItemResource;
@@ -75,6 +76,21 @@ class WeeklyPlanTasksController extends Controller
             $result = $service->updateWeeklyPlanTaskById($data, $id);
 
             return ResponseHandler::success($result, 'Tarea del Plan Semanal Actualizada Correctamente', 200);
+        } catch (\Throwable $th) {
+            return ResponseHandler::error($th);
+        }
+    }
+
+    /**
+     * Update only the status of the given weekly plan task.
+     */
+    public function updateStatus(UpdateWeeklyPlanTaskStatusRequest $request, string $id, WeeklyPlanTasksServiceInterface $service)
+    {
+        try {
+            $data = $request->validated();
+            $task = $service->updateWeeklyPlanTaskStatus($id, $data['status']);
+
+            return ResponseHandler::success(new WeeklyPlanTaskResource($task), 'Estado de la Tarea Actualizado Correctamente', 200);
         } catch (\Throwable $th) {
             return ResponseHandler::error($th);
         }

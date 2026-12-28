@@ -1366,6 +1366,7 @@ paths:
             schema: { $ref: '#/components/schemas/LineSkuInput' }
       responses:
         '201': { $ref: '#/components/responses/CreatedModel' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '500': { $ref: '#/components/responses/ServerError' }
@@ -1427,6 +1428,7 @@ paths:
                     status: { type: [boolean, 'null'] }
       responses:
         '200': { $ref: '#/components/responses/TrueData' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
@@ -2344,6 +2346,34 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/ServerError' }
 
+  /draft-weekly-plans/{id}/exportTasks:
+    get:
+      tags: [DraftWeeklyPlans]
+      summary: Exportar a Excel las tareas del plan borrador
+      description: |
+        Descarga un `.xlsx` con una fila por cada tarea del plan borrador (incluidas las que no tienen línea).
+        Columnas: SKU, PRODUCTO, LINEA, TOTAL LIBRAS, PRESENTACION, TOTAL CAJAS, PALLETS, DESTINO, CLIENTE.
+        TOTAL LIBRAS = cajas × presentación (0 si el SKU no tiene presentación).
+        PALLETS = cajas / boxes_per_pallet, hasta 2 decimales (0 si el SKU no tiene boxes_per_pallet).
+        Orden: nombre de línea (sin línea al final), id. Un plan sin tareas devuelve solo los encabezados.
+        Requiere permiso `draft-weekly-plans.view`. El cliente debe pedir la respuesta como `blob`; los errores llegan como JSON.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Archivo Excel con las tareas del plan borrador
+          headers:
+            Content-Disposition:
+              description: 'attachment; filename="Planificación Borrador {week}-{year}.xlsx"'
+              schema: { type: string }
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
   # ───────────────────────────── DRAFT WEEKLY PLAN TASKS ─────────────────────────────
   /draft-weekly-plan-tasks:
     get:
@@ -2898,6 +2928,47 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
+  /weekly-plan-tasks/{id}/status:
+    patch:
+      tags: [WeeklyPlanTasks]
+      summary: Actualizar el status de una tarea de plan semanal
+      description: |
+        Corrección manual: permite pasar de cualquier status a cualquier otro. Solo modifica `status`; no toca
+        fechas, producción ni personal, y no envía correos. Para el flujo normal usar `/start` y `/end`.
+
+        Efectos de saltarse el flujo (no se bloquean):
+        - Pasar a `5` sin `/end` deja `end_date` y la producción sin registrar.
+        - Sacar de `4` una tarea con tiempo muerto abierto impide cerrarlo hasta volver a `4`.
+        - Regresar a `2` una tarea con personal asignado: confirmar personal responde `400`.
+
+        Requiere permiso `weekly-plan-tasks.update-status`.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: integer, enum: [1, 2, 3, 4, 5] }
+      responses:
+        '200':
+          description: Estado de la Tarea Actualizado Correctamente
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      data: { $ref: '#/components/schemas/WeeklyPlanTask' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
         '500': { $ref: '#/components/responses/ServerError' }
 
   /weekly-plan-tasks/{id}/start:
