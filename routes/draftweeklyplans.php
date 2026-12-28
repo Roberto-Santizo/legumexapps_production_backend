@@ -14,4 +14,5 @@ Route::middleware('jwt.auth')->group(function () {
     Route::get('/draft-weekly-plans/{id}/hoursPerLine', [DraftWeeklyPlansController::class, 'hoursPerLine'])->middleware('permission:draft-weekly-plans.view');
     Route::get('/draft-weekly-plans/{id}/packingMaterialNecessity', [DraftWeeklyPlansController::class, 'getPackingMaterialNecessity'])->middleware('permission:draft-weekly-plans.view');
     Route::get('/draft-weekly-plans/{id}/rawMaterialNecessity', [DraftWeeklyPlansController::class, 'getRawMaterialNecessity'])->middleware('permission:draft-weekly-plans.view');
+    Route::get('/draft-weekly-plans/{id}/exportTasks', [DraftWeeklyPlansController::class, 'exportTasks'])->middleware('permission:draft-weekly-plans.view');
 });
