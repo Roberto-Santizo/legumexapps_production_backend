@@ -19,6 +19,7 @@ class BiometricLineEmployeeResource extends JsonResource
             'name' => $this['name'],
             'code' => $this['pin'],
             'position' => $this['last_name'],
+            'hasTransaction' => $this['hasTransaction']
         ];
     }
 }
