@@ -68,8 +68,12 @@ class DraftWeeklyPlansService implements DraftWeeklyPlansServiceInterface
     public function deleteDraftWeeklyPlanById(string $id)
     {
         $draftWeeklyPlan = $this->getDraftWeeklyPlanById($id);
-        if ($draftWeeklyPlan->confirmation_date != null) throw new BadRequestError("El plan esta confirmado, no se puede eliminar");
-        if ($draftWeeklyPlan->tasks->count() > 0) throw new BadRequestError("El plan semanal no se puede eliminar ya que cuenta con tareas creadas");
+        if ($draftWeeklyPlan->confirmation_date != null) {
+            throw new BadRequestError('El plan esta confirmado, no se puede eliminar');
+        }
+        if ($draftWeeklyPlan->tasks->count() > 0) {
+            throw new BadRequestError('El plan semanal no se puede eliminar ya que cuenta con tareas creadas');
+        }
 
         $draftWeeklyPlan->delete();
 
@@ -92,12 +96,33 @@ class DraftWeeklyPlansService implements DraftWeeklyPlansServiceInterface
         return $plan->tasks()
             ->with('line')
             ->get()
-            ->filter(fn($task) => $task->line_id !== null)
+            ->filter(fn ($task) => $task->line_id !== null)
             ->groupBy('line_id')
-            ->map(fn($tasks) => [
+            ->map(fn ($tasks) => [
                 'label' => $tasks->first()->line->name,
                 'value' => $tasks->sum('hours'),
             ])
             ->values();
+    }
+
+    #[Override]
+    public function getDraftWeeklyPlanTasksForExport(string $id): array
+    {
+        $plan = $this->getDraftWeeklyPlanById($id);
+
+        $tasks = $plan->tasks()
+            ->with(['sku.client', 'line'])
+            ->get()
+            ->sortBy([
+                fn ($a, $b) => ($a->line_id === null) <=> ($b->line_id === null),
+                fn ($a, $b) => strcmp((string) $a->line?->name, (string) $b->line?->name),
+                fn ($a, $b) => $a->id <=> $b->id,
+            ])
+            ->values();
+
+        return [
+            'plan' => $plan,
+            'tasks' => $tasks,
+        ];
     }
 }
