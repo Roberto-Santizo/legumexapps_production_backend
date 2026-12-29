@@ -1,54 +1,60 @@
 [
     {
         "id": 1,
-        "name": "Admin",
+        "name": "Roberto Santizo",
         "username": "admin",
         "role": "admin"
     },
     {
         "id": 2,
+        "name": "Usuario Auditor",
+        "username": "costos_auditor",
+        "role": "user"
+    },
+    {
+        "id": 3,
         "name": "Usuario Planificación",
         "username": "adminplanification",
         "role": "user"
     },
     {
-        "id": 3,
+        "id": 4,
         "name": "Usuario Planificación Producción",
         "username": "adminplanificationprod",
         "role": "user"
     },
     {
-        "id": 4,
+        "id": 5,
         "name": "Usuario de Consulta",
         "username": "consult_user",
         "role": "user"
     },
     {
-        "id": 5,
+        "id": 6,
         "name": "Usuario de Costos Producción",
         "username": "costos_produccion",
         "role": "user"
     },
     {
-        "id": 6,
+        "id": 7,
         "name": "Usuarios Costos Administrativo",
         "username": "costos_admin",
         "role": "user"
     },
     {
-        "id": 7,
+        "id": 8,
         "name": "Usuarios de Bodega",
         "username": "bodega_user",
         "role": "user"
     },
     {
-        "id": 8,
+        "id": 9,
         "name": "Usuario Operativo Bodega",
         "username": "bodega_operador",
         "role": "user"
     },
     {
-        "id": 9,
+        "id": 10,
         "name": "Usuario Costos Auditor",
         "username": "auditor_user",
         "role": "user"

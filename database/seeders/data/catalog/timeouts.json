@@ -17,79 +17,79 @@
     },
     {
         "id": 5,
-        "name": "LIMPIEZA FINAL DE TURNO"
+        "name": "LIMPIEZA POR CAMBIO DE PRODUCTO"
     },
     {
         "id": 6,
-        "name": "ESPACIO POR CAMBIO DE PRODUCTO/VARIEDAD"
+        "name": "LIMPIEZA FINAL DE TURNO"
     },
     {
         "id": 7,
-        "name": "LIMPIEZA Y SANITIZACIÓN DE ARRANQUE"
+        "name": "ESPACIO POR CAMBIO DE PRODUCTO/VARIEDAD"
     },
     {
         "id": 8,
-        "name": "FALLAS DE SUMINISTRO DE AGUA"
+        "name": "LIMPIEZA Y SANITIZACIÓN DE ARRANQUE"
     },
     {
         "id": 9,
-        "name": "FALLAS EN MAQUINARIA"
+        "name": "FALLAS DE SUMINISTRO DE AGUA"
     },
     {
         "id": 10,
-        "name": "FALTA DE ENERGÍA ELÉCTRICA"
+        "name": "FALLAS EN MAQUINARIA"
     },
     {
         "id": 11,
-        "name": "FALTA DE MATERIA PRIMA"
+        "name": "FALTA DE ENERGÍA ELÉCTRICA"
     },
     {
         "id": 12,
-        "name": "PRODUCTO AGUADO"
+        "name": "FALTA DE MATERIA PRIMA"
     },
     {
         "id": 13,
-        "name": "REGULACIÓN DE TEMPERATURA"
+        "name": "PRODUCTO AGUADO"
     },
     {
         "id": 14,
-        "name": "DESVIACIONES DE CALIDAD"
+        "name": "REGULACIÓN DE TEMPERATURA"
     },
     {
         "id": 15,
-        "name": "INCIDENTES LABORALES"
+        "name": "DESVIACIONES DE CALIDAD"
     },
     {
         "id": 16,
-        "name": "EVACUACIÓN POR EMERGENCIA"
+        "name": "INCIDENTES LABORALES"
     },
     {
         "id": 17,
-        "name": "REUNIÓN CON PERSONAL"
+        "name": "EVACUACIÓN POR EMERGENCIA"
     },
     {
         "id": 18,
-        "name": "PRUEBAS INDUSTRIALES"
+        "name": "REUNIÓN CON PERSONAL"
     },
     {
         "id": 19,
-        "name": "ALIMENTACIÓN"
+        "name": "PRUEBAS INDUSTRIALES"
     },
     {
         "id": 20,
-        "name": "ARMADO DE LINEA"
+        "name": "ALIMENTACIÓN"
     },
     {
         "id": 21,
-        "name": "ARMADO Y ABASTECIMIENTO DE LINEA"
+        "name": "ARMADO DE LINEA"
     },
     {
         "id": 22,
-        "name": "CAMBIO DE CODIGO"
+        "name": "ARMADO Y ABASTECIMIENTO DE LINEA"
     },
     {
         "id": 23,
-        "name": "LIMPIEZA POR CAMBIO DE PRODUCTO"
+        "name": "CAMBIO DE CODIGO"
     },
     {
         "id": 24,
