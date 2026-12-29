@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Errors\NotFoundError;
+use App\Interfaces\DailyLineReports\DailyLineReportsServiceInterface;
 use App\Interfaces\Lines\LinesServiceInterface;
 use App\Jobs\SendDailyLineEmployeesReport;
 use Carbon\CarbonImmutable;
@@ -12,13 +13,13 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 
 #[Signature('reports:daily-line-employees {--line= : Código de la línea a reportar; por defecto, todas} {--date= : Fecha a reportar (Y-m-d); por defecto, ayer}')]
-#[Description('Envía por correo el personal que trabajó en cada línea en la fecha')]
+#[Description('Envía un correo por línea con el personal que trabajó en ella en la fecha')]
 class SendDailyLineEmployeesReports extends Command
 {
     /**
      * Execute the console command.
      */
-    public function handle(LinesServiceInterface $linesService): int
+    public function handle(LinesServiceInterface $linesService, DailyLineReportsServiceInterface $dailyLineReportsService): int
     {
         $date = $this->reportDate();
 
@@ -44,9 +45,13 @@ class SendDailyLineEmployeesReports extends Command
             return self::SUCCESS;
         }
 
-        SendDailyLineEmployeesReport::dispatch($date->format('Y-m-d'), $lineCode);
+        $lines = $dailyLineReportsService->getEmployeesByLine($date, $lineCode);
 
-        $this->info("Reporte de personal despachado para el {$date->format('Y-m-d')}: ".($lineCode ?? 'todas las líneas'));
+        foreach ($lines as $row) {
+            SendDailyLineEmployeesReport::dispatch($date->format('Y-m-d'), $row['line']->code);
+        }
+
+        $this->info("Reportes de personal despachados para el {$date->format('Y-m-d')}: {$lines->count()}");
 
         return self::SUCCESS;
     }

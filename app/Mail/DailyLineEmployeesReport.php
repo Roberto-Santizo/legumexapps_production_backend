@@ -19,11 +19,11 @@ class DailyLineEmployeesReport extends Mailable
     /**
      * Create a new message instance.
      *
-     * @param  Collection<int, array{line: Line, employees: Collection<int, array{code: string, name: string, positions: list<string>}>}>  $lines
+     * @param  array{line: Line, employees: Collection<int, array{code: string, name: string, positions: list<string>}>}  $row
      */
     public function __construct(
         protected CarbonInterface $date,
-        protected Collection $lines,
+        protected array $row,
     ) {}
 
     /**
@@ -32,7 +32,7 @@ class DailyLineEmployeesReport extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: "Personal por línea — {$this->date->format('d-m-Y')}",
+            subject: "ASIGNACIÓN {$this->row['line']->name} - {$this->date->format('d-m-Y')}",
         );
     }
 
@@ -45,7 +45,7 @@ class DailyLineEmployeesReport extends Mailable
             view: 'emails.daily-line-employees-report',
             with: [
                 'date' => $this->date->format('d/m/Y'),
-                'lines' => $this->lines,
+                'lines' => collect([$this->row]),
                 'logoUrl' => config('mail.logo_url'),
             ],
         );

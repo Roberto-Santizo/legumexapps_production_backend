@@ -17,9 +17,9 @@ class SendDailyLineEmployeesReport implements ShouldQueue
      * Create a new job instance.
      *
      * @param  string  $date  Reported date (Y-m-d)
-     * @param  string|null  $lineCode  Only report this line; every line when null
+     * @param  string  $lineCode  Reported line
      */
-    public function __construct(public string $date, public ?string $lineCode = null) {}
+    public function __construct(public string $date, public string $lineCode) {}
 
     /**
      * Execute the job.
@@ -27,12 +27,12 @@ class SendDailyLineEmployeesReport implements ShouldQueue
     public function handle(DailyLineReportsServiceInterface $dailyLineReportsService): void
     {
         $date = CarbonImmutable::parse($this->date);
-        $lines = $dailyLineReportsService->getEmployeesByLine($date, $this->lineCode);
+        $row = $dailyLineReportsService->getEmployeesByLine($date, $this->lineCode)->first();
 
-        if ($lines->isEmpty()) {
+        if ($row === null) {
             return;
         }
 
-        MailHandler::notifyDailyLineEmployeesRecipients(new DailyLineEmployeesReport($date, $lines));
+        MailHandler::notifyDailyLineEmployeesRecipients(new DailyLineEmployeesReport($date, $row));
     }
 }
