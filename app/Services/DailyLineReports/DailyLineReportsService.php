@@ -7,6 +7,7 @@ use App\Enums\CaptureType;
 use App\Interfaces\DailyLineReports\DailyLineReportsServiceInterface;
 use App\Models\Line;
 use App\Models\WeeklyPlanTask;
+use App\Models\WeeklyPlanTaskEmployee;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -46,6 +47,27 @@ class DailyLineReportsService implements DailyLineReportsServiceInterface
     }
 
     #[Override]
+    public function getEmployeesByLine(CarbonInterface $date, ?string $lineCode = null): Collection
+    {
+        return WeeklyPlanTask::query()
+            ->with(['performance.line', 'employees.catalogPosition'])
+            ->whereDate('operation_date', $date)
+            ->whereIn('status', self::EXECUTED_STATUSES)
+            ->whereHas('performance.line', function (Builder $line) use ($lineCode) {
+                $line->when($lineCode !== null, fn (Builder $query) => $query->where('code', $lineCode));
+            })
+            ->orderBy('id')
+            ->get()
+            ->groupBy('performance.line_id')
+            ->map(fn (Collection $tasks): array => [
+                'line' => $tasks->first()->performance->line,
+                'employees' => $this->uniqueEmployees($tasks->flatMap->employees),
+            ])
+            ->sortBy('line.code')
+            ->values();
+    }
+
+    #[Override]
     public function generateScript(Line $line, CarbonInterface $date): string
     {
         $response = DailyLineReportAgent::make()->prompt(
@@ -72,6 +94,30 @@ class DailyLineReportsService implements DailyLineReportsServiceInterface
             ->voice($config['voice'])
             ->timeout($config['timeout'])
             ->generate($config['provider'], $config['model'] ?: null);
+    }
+
+    /**
+     * One row per employee code, ordered by name, with the distinct positions they held.
+     *
+     * @param  Collection<int, WeeklyPlanTaskEmployee>  $assignments
+     * @return Collection<int, array{code: string, name: string, positions: list<string>}>
+     */
+    private function uniqueEmployees(Collection $assignments): Collection
+    {
+        return $assignments
+            ->groupBy(fn (WeeklyPlanTaskEmployee $assignment): string => trim($assignment->code))
+            ->map(fn (Collection $rows, string|int $code): array => [
+                'code' => (string) $code,
+                'name' => $rows->first()->name,
+                'positions' => $rows
+                    ->map(fn (WeeklyPlanTaskEmployee $row): ?string => $row->position ?? $row->catalogPosition?->code)
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all(),
+            ])
+            ->sortBy('name')
+            ->values();
     }
 
     /**
