@@ -14,3 +14,7 @@ Schedule::job(new SyncBiometricEmployees)->dailyAt('05:15')->timezone('America/G
 Schedule::command('reports:daily-line-audio')
     ->dailyAt(config('services.daily_line_reports.time'))
     ->timezone(config('services.daily_line_reports.timezone'));
+
+Schedule::command('reports:daily-line-employees')
+    ->dailyAt(config('services.daily_line_employees_report.time'))
+    ->timezone(config('services.daily_line_employees_report.timezone'));
