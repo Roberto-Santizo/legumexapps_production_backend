@@ -149,6 +149,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Daily Line Employees Recipients
+    |--------------------------------------------------------------------------
+    |
+    | Comma separated list of addresses that receive the daily summary of the
+    | employees who worked on each line the day before. Leaving the environment
+    | variable empty turns it off.
+    |
+    */
+
+    'daily_line_employees_recipients' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('MAIL_DAILY_LINE_EMPLOYEES_RECIPIENTS', ''))
+    ))),
+
+    /*
+    |--------------------------------------------------------------------------
     | Logo URL
     |--------------------------------------------------------------------------
     |
