@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ResponseHandler;
+use App\Http\Requests\Lines\CopyLineConfigurationRequest;
 use App\Http\Requests\Lines\CreateLineRequest;
 use App\Http\Requests\Lines\UpdateLineRequest;
 use App\Http\Requests\Shared\UploadFileRequest;
@@ -95,6 +96,21 @@ class LinesController extends Controller
             $result = $service->uploadFile($file['file']);
 
             return ResponseHandler::success($result, 'Archivo Subido Correctamente', 200);
+        } catch (\Throwable $th) {
+            return ResponseHandler::error($th);
+        }
+    }
+
+    /**
+     * Replace the configuration of a line with the one of another line.
+     */
+    public function copyConfiguration(CopyLineConfigurationRequest $request, LinesServiceInterface $service)
+    {
+        try {
+            $data = $request->validated();
+            $result = $service->copyLineConfiguration($data);
+
+            return ResponseHandler::success($result, 'Configuración Copiada Correctamente', 201);
         } catch (\Throwable $th) {
             return ResponseHandler::error($th);
         }

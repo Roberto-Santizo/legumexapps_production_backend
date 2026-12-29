@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('jwt.auth')->group(function () {
     Route::post('/lines/uploadFile', [LinesController::class, 'uploadFile'])->middleware('permission:lines.manage');
+    Route::post('/lines/copyConfiguration', [LinesController::class, 'copyConfiguration'])->middleware('permission:lines.manage');
     Route::post('/positions/uploadFile', [PositionsController::class, 'uploadFile'])->middleware('permission:positions.manage');
 
     Route::apiResource('/lines', LinesController::class)->only(['index', 'show'])->middleware('permission:lines.view');
