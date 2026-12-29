@@ -3,6 +3,7 @@
 namespace App\Services\BiometricQueries;
 
 use App\Interfaces\BiometricQueries\BiometricQueriesServiceInterface;
+use Carbon\Carbon;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Override;
@@ -14,7 +15,8 @@ class BiometricQueriesService implements BiometricQueriesServiceInterface
     {
         try {
             $baseUrl = config('services.biometric.new_url');
-            $response = Http::get("$baseUrl/employees/getEmployeesByLineCode/$lineCode");
+            $today = Carbon::now()->format('Y-m-d');
+            $response = Http::get("$baseUrl/employees/getEmployeesByLineCode/$lineCode?date=$today");
 
             return $this->toList($response);
         } catch (\Throwable $th) {

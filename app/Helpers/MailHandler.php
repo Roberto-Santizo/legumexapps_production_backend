@@ -31,6 +31,17 @@ class MailHandler
     }
 
     /**
+     * Send a mailable to the configured daily line employees recipients.
+     *
+     * Returns silently when no recipient is configured, and never lets a
+     * delivery failure bubble up into the operation that triggered it.
+     */
+    public static function notifyDailyLineEmployeesRecipients(Mailable $mailable): void
+    {
+        self::send(config('mail.daily_line_employees_recipients'), $mailable);
+    }
+
+    /**
      * Send the mailable to the given recipients, logging any delivery failure instead of throwing it.
      *
      * @param  array<int, string>|null  $recipients

@@ -109,6 +109,11 @@ class PositionsService implements PositionsServiceInterface
     public function deletePositionById(string $id)
     {
         $position = $this->getPositionById($id);
+
+        if ($position->taskEmployees()->withTrashed()->exists()) {
+            throw new BadRequestError('No se puede eliminar un puesto con personal asignado en tareas');
+        }
+
         $position->delete();
 
         return true;

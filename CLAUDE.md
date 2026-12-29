@@ -50,7 +50,7 @@ Usar el skill `model-feature-scaffold` para generar una feature nueva.
 
 - Auth: JWT (`tymon/jwt-auth`, middleware `jwt.auth`); `admin` = `App\Http\Middleware\IsAdmin`.
 - Archivos: S3 (`Storage::disk('s3')`), URLs públicas expuestas desde Resources.
-- Correo: Resend vía `App\Helpers\MailHandler`; Mailables en `app/Mail/`.
+- Correo: Microsoft Graph (transport `microsoft-graph` en `app/Mail/Transport/`, credenciales en `config('services.microsoft_graph')`; `FROM_EMAIL` debe ser un buzón del tenant) vía `App\Helpers\MailHandler`; Mailables en `app/Mail/`.
 - Cola: `database`. Job `SyncBiometricEmployees` usa `BiometricQueriesServiceInterface`.
 - Scheduler (`routes/console.php`, TZ `America/Guatemala`): `SyncBiometricEmployees` diario 05:15; comando `reports:daily-line-audio` (hora en `config('services.daily_line_reports')`) → job `SendDailyLineAudioReport`.
 - IA: `laravel/ai` (default OpenAI). Agentes en `app/Ai/Agents/` (`WeeklyPlanTaskAssistant` conversacional, `DailyLineReportAgent`), tools de solo lectura en `app/Ai/Tools/`. Feature `WeeklyPlanTaskAssistant`; conversación vía header `X-Conversation-Id`.

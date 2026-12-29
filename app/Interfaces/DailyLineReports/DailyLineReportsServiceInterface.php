@@ -18,6 +18,15 @@ interface DailyLineReportsServiceInterface
     public function getLinesToReport(CarbonInterface $date): Collection;
 
     /**
+     * Lines with at least one executed task on the given date, ordered by code, each one with
+     * its employees listed once no matter how many tasks they worked on. When a line code is
+     * given, only that line is included.
+     *
+     * @return Collection<int, array{line: Line, employees: Collection<int, array{code: string, name: string, positions: list<string>}>}>
+     */
+    public function getEmployeesByLine(CarbonInterface $date, ?string $lineCode = null): Collection;
+
+    /**
      * Plain text script of the line's summary for the given date.
      *
      * @throws RuntimeException when the agent returns an empty script

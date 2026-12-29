@@ -30,7 +30,7 @@ return [
     | your mailers below. You may also add additional mailers if needed.
     |
     | Supported: "smtp", "sendmail", "mailgun", "ses", "ses-v2",
-    |            "postmark", "resend", "log", "array",
+    |            "postmark", "resend", "microsoft-graph", "log", "array",
     |            "failover", "roundrobin"
     |
     */
@@ -63,6 +63,10 @@ return [
 
         'resend' => [
             'transport' => 'resend',
+        ],
+
+        'microsoft-graph' => [
+            'transport' => 'microsoft-graph',
         ],
 
         'sendmail' => [
@@ -111,7 +115,7 @@ return [
     */
 
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
+        'address' => env('FROM_EMAIL', 'hello@example.com'),
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
@@ -145,6 +149,22 @@ return [
     'packing_material_return_recipients' => array_values(array_filter(array_map(
         'trim',
         explode(',', (string) env('MAIL_PACKING_MATERIAL_RETURN_RECIPIENTS', ''))
+    ))),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Daily Line Employees Recipients
+    |--------------------------------------------------------------------------
+    |
+    | Comma separated list of addresses that receive the daily summary of the
+    | employees who worked on each line the day before. Leaving the environment
+    | variable empty turns it off.
+    |
+    */
+
+    'daily_line_employees_recipients' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('MAIL_DAILY_LINE_EMPLOYEES_RECIPIENTS', ''))
     ))),
 
     /*
