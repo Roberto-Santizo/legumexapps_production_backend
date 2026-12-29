@@ -19,4 +19,10 @@ interface LinesServiceInterface
     public function deleteLineById(string $id);
 
     public function uploadFile(mixed $file);
+
+    /**
+     * @param  array{source_line_id: int, target_line_id: int}  $data
+     * @return array{fields: int, activities: int}
+     */
+    public function copyLineConfiguration(array $data): array;
 }

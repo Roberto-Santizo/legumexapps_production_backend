@@ -7,6 +7,10 @@ use App\Errors\NotFoundError;
 use App\Imports\LinesImport;
 use App\Interfaces\Lines\LinesServiceInterface;
 use App\Models\Line;
+use App\Models\LineActivity;
+use App\Models\LineField;
+use App\Models\WeeklyPlanTask;
+use App\Models\WeeklyPlanTaskEmployee;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
@@ -57,7 +61,13 @@ class LinesService implements LinesServiceInterface
     #[Override]
     public function getLineById(string $id)
     {
-        throw new \Exception('Not implemented');
+        $line = Line::withCount(['lineActivities', 'positions'])->find($id);
+
+        if (! $line) {
+            throw new NotFoundError('La línea no existe');
+        }
+
+        return $line;
     }
 
     #[Override]
@@ -166,5 +176,78 @@ class LinesService implements LinesServiceInterface
         });
 
         return ['created' => count($linesToCreate)];
+    }
+
+    /**
+     * Replace the capture fields and activities of the target line with the ones of the source line.
+     *
+     * @param  array{source_line_id: int, target_line_id: int}  $data
+     * @return array{fields: int, activities: int}
+     */
+    #[Override]
+    public function copyLineConfiguration(array $data): array
+    {
+        return DB::transaction(function () use ($data) {
+            Line::whereKey($data['target_line_id'])->lockForUpdate()->first();
+
+            $sourceLine = $this->getLineById((string) $data['source_line_id']);
+            $targetLine = $this->getLineById((string) $data['target_line_id']);
+
+            if ($sourceLine->capture_type !== $targetLine->capture_type) {
+                throw new BadRequestError('Las líneas no tienen el mismo tipo de captura');
+            }
+
+            $sourceFields = $sourceLine->lineFields()->orderBy('order')->orderBy('id')->get();
+            $sourceActivities = $sourceLine->lineActivities()->orderBy('id')->get();
+
+            if ($sourceFields->isEmpty() && $sourceActivities->isEmpty()) {
+                throw new BadRequestError('La línea base no tiene configuración para copiar');
+            }
+
+            $this->ensureConfigurationIsNotInUse($targetLine);
+
+            $targetLine->lineFields()->delete();
+            $targetLine->lineActivities()->delete();
+
+            $targetLine->lineFields()->createMany(
+                $sourceFields->map(fn (LineField $lineField) => $lineField->only(['capture_field_id', 'is_required', 'order', 'label']))
+            );
+            $targetLine->lineActivities()->createMany(
+                $sourceActivities->map(fn (LineActivity $lineActivity) => $lineActivity->only(['activity_id']))
+            );
+
+            return [
+                'fields' => $sourceFields->count(),
+                'activities' => $sourceActivities->count(),
+            ];
+        });
+    }
+
+    /**
+     * The configuration of a line can only be replaced while it has no captures, assigned employees or positions.
+     */
+    private function ensureConfigurationIsNotInUse(Line $line): void
+    {
+        $activityIds = $line->lineActivities()->pluck('activity_id', 'id');
+
+        if ($activityIds->isEmpty() && $line->lineFields()->doesntExist()) {
+            return;
+        }
+
+        $hasCaptures = WeeklyPlanTask::whereHas('performance', fn ($p0) => $p0->where('line_id', $line->id))
+            ->whereHas($line->capture_type->recordsRelation())
+            ->exists();
+
+        if ($hasCaptures) {
+            throw new BadRequestError('No se puede reemplazar la configuración de una línea con capturas registradas');
+        }
+
+        if (WeeklyPlanTaskEmployee::withTrashed()->whereIn('line_activity_id', $activityIds->keys())->exists()) {
+            throw new BadRequestError('No se puede reemplazar la configuración de una línea con personal asignado a sus actividades');
+        }
+
+        if ($line->positions()->whereIn('activity_id', $activityIds->values())->exists()) {
+            throw new BadRequestError('No se puede reemplazar la configuración de una línea con posiciones asignadas a sus actividades');
+        }
     }
 }
