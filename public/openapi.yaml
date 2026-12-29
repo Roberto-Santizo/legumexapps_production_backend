@@ -478,6 +478,42 @@ paths:
         '422': { $ref: '#/components/responses/ValidationError' }
         '500': { $ref: '#/components/responses/ServerError' }
 
+  /lines/copyConfiguration:
+    post:
+      tags: [Lines]
+      summary: Copiar la configuración de una línea a otra
+      description: |
+        Reemplaza los campos de captura (`line_fields`) y las actividades (`line_activities`) de la línea destino por
+        los de la línea base. Lo que tenía la línea destino se elimina. Permiso `lines.manage`.
+
+        Si hay error, la línea destino conserva su configuración. Errores `400`:
+        - `Las líneas no tienen el mismo tipo de captura`
+        - `La línea base no tiene configuración para copiar`
+        - `No se puede reemplazar la configuración de una línea con capturas registradas`
+        - `No se puede reemplazar la configuración de una línea con personal asignado a sus actividades` (activo o retirado)
+        - `No se puede reemplazar la configuración de una línea con posiciones asignadas a sus actividades`
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CopyLineConfigurationInput' }
+            example: { source_line_id: 6, target_line_id: 18 }
+      responses:
+        '201':
+          description: Configuración Copiada Correctamente
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      data: { $ref: '#/components/schemas/CopyLineConfigurationResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
   /lines/{code}:
     parameters:
       - $ref: '#/components/parameters/Code'
@@ -4909,6 +4945,17 @@ components:
       required: [activity_id]
       properties:
         activity_id: { type: integer }
+    CopyLineConfigurationInput:
+      type: object
+      required: [source_line_id, target_line_id]
+      properties:
+        source_line_id: { type: integer, description: ID de la línea base (`lines.id`) }
+        target_line_id: { type: integer, description: 'ID de la línea a configurar (`lines.id`), distinta a la base' }
+    CopyLineConfigurationResult:
+      type: object
+      properties:
+        fields: { type: integer, description: Campos de captura copiados }
+        activities: { type: integer, description: Actividades copiadas }
     Client:
       type: object
       properties:
