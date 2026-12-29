@@ -325,15 +325,5 @@
             "recipient_qty"
         ],
         "options": null
-    },
-    {
-        "key": "temperature",
-        "label": "TEMPERATURA",
-        "data_type": "number",
-        "capture_type": null,
-        "is_system": false,
-        "is_calculated": false,
-        "depends_on": null,
-        "options": null
     }
 ]

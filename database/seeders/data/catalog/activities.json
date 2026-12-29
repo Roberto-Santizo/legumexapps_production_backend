@@ -5,68 +5,63 @@
         "unit": "LBS/H"
     },
     {
-        "id": 3,
+        "id": 2,
         "name": "LLENADOR",
-        "unit": "LBS/H"
+        "unit": "CAJAS/H"
     },
     {
-        "id": 4,
+        "id": 3,
         "name": "PESADOR",
         "unit": "LBS/H"
     },
     {
-        "id": 5,
+        "id": 4,
         "name": "SELLADOR",
-        "unit": "CAJAS/H"
+        "unit": "BOLSAS/H"
     },
     {
-        "id": 6,
+        "id": 5,
         "name": "FLEJADOR",
         "unit": "CAJAS/H"
     },
     {
-        "id": 7,
+        "id": 6,
         "name": "ACOMODADOR",
         "unit": "CAJAS/H"
     },
     {
-        "id": 8,
-        "name": "LLENADOR DE CAJA",
-        "unit": "LBS/H"
-    },
-    {
-        "id": 9,
-        "name": "ARMADO CAJAS",
+        "id": 7,
+        "name": "LLENADOR DE CAJAS",
         "unit": "CAJAS/H"
     },
     {
-        "id": 10,
+        "id": 8,
+        "name": "ARMADOR DE CAJAS",
+        "unit": "CAJAS/H"
+    },
+    {
+        "id": 9,
         "name": "SELLADOR DE CAJAS",
         "unit": "CAJAS/H"
     },
     {
-        "id": 11,
-        "name": "PALLETIZADO",
+        "id": 10,
+        "name": "PALLETIZADOR",
         "unit": "PALLETS/H"
     },
     {
-        "id": 12,
+        "id": 11,
         "name": "SUPERVISOR",
-        "unit": "H"
+        "unit": "LBS/H"
+    },
+    {
+        "id": 12,
+        "name": "INSPECTOR DE CALIDAD",
+        "unit": "LBS/H"
     },
     {
         "id": 13,
-        "name": "INSPECTOR CALIDAD",
-        "unit": "H"
-    },
-    {
-        "id": 14,
         "name": "LIMPIEZA",
-        "unit": "H"
-    },
-    {
-        "id": 15,
-        "name": "RECORTADOR",
         "unit": "LBS/H"
     }
 ]

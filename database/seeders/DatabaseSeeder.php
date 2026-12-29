@@ -20,7 +20,6 @@ class DatabaseSeeder extends Seeder
             UserPermissionSeeder::class,
             CaptureFieldsSeeder::class,
             CatalogSeeder::class,
-            OperationSeeder::class,
         ]);
     }
 }

@@ -185,94 +185,106 @@
     },
     {
         "id": 47,
-        "name": "WALMART"
-    },
-    {
-        "id": 48,
         "name": "HG FOOD GMBH/JQ"
     },
     {
-        "id": 49,
+        "id": 48,
         "name": "WALMART C.A"
     },
     {
-        "id": 50,
+        "id": 49,
         "name": "HOGOS COFFE"
     },
     {
-        "id": 51,
+        "id": 50,
         "name": "DEL ANDE / JQ"
     },
     {
-        "id": 52,
+        "id": 51,
         "name": "COLUMBIA FOODS/JQ"
     },
     {
-        "id": 53,
+        "id": 52,
         "name": "AGROINDUSTRIAS VALEN"
     },
     {
-        "id": 54,
+        "id": 53,
         "name": "JOOPA"
     },
     {
-        "id": 55,
+        "id": 54,
         "name": "RECORTE"
     },
     {
-        "id": 56,
+        "id": 55,
         "name": "VIDASSA/STARBUCKS"
     },
     {
-        "id": 57,
+        "id": 56,
         "name": "WALMART DI"
     },
     {
-        "id": 58,
+        "id": 57,
         "name": "ROYAL PRODUCE"
     },
     {
-        "id": 59,
+        "id": 58,
         "name": "CARLOS RIVERA"
     },
     {
-        "id": 60,
+        "id": 59,
         "name": "BB 18 TRADING"
     },
     {
-        "id": 61,
+        "id": 60,
         "name": "BERTRAM FOODS"
     },
     {
-        "id": 62,
+        "id": 61,
         "name": "COSTCO UK"
     },
     {
-        "id": 63,
+        "id": 62,
         "name": "COSTCO USA/ NWF"
     },
     {
-        "id": 64,
+        "id": 63,
         "name": "FRUTYLINE"
     },
     {
-        "id": 65,
+        "id": 64,
         "name": "SAM'S"
     },
     {
-        "id": 66,
+        "id": 65,
         "name": "TIMES BIOTECHNOLOGY CO"
     },
     {
-        "id": 67,
+        "id": 66,
         "name": "SEMI JUGOS"
     },
     {
-        "id": 68,
+        "id": 67,
         "name": "IMAGINOVA S.A"
     },
     {
-        "id": 69,
+        "id": 68,
         "name": "HOGO'S COFFEE"
+    },
+    {
+        "id": 69,
+        "name": "BIFRI-GUATEMALA"
+    },
+    {
+        "id": 70,
+        "name": "PEAK HARVEST-JQ"
+    },
+    {
+        "id": 71,
+        "name": "ATLANTIS"
+    },
+    {
+        "id": 72,
+        "name": "VIDASSA/SELECTOS"
     }
 ]
