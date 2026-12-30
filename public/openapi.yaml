@@ -1859,7 +1859,8 @@ paths:
       summary: Crear transacción de material de empaque con sus items
       description: |
         Registra una **entrega** (`type = 1`). Las firmas (PNG, máx. 1 MB) se suben a S3. `items` se envía como
-        arreglo en el form-data (`items[0][quantity]`, ...). Con `weekly_plan_task_id` la tarea pasa a status `2`.
+        arreglo en el form-data (`items[0][quantity]`, ...). Con `weekly_plan_task_id` la tarea pasa a status `2`; si
+        estaba en status `1` y ya tenía una entrega, la nueva la reemplaza (la anterior se elimina con sus items).
 
         `type` distinto de `1` responde `422` `El tipo de transacción debe ser entrega. Las devoluciones se registran
         desde la tarea.`; las devoluciones se crean con `POST /weekly-plan-tasks/{id}/packingMaterialReturn`.
@@ -2314,7 +2315,7 @@ paths:
       summary: Confirmar plan borrador (genera el plan semanal y sus tareas)
       description: |
         Falla con `400` si ya existe un plan confirmado para la misma semana/año, si el borrador no tiene
-        tareas, si alguna tarea no tiene línea o si no existe rendimiento para la combinación línea/SKU.
+        tareas, si alguna tarea no tiene línea o tiene una fecha de operación pasada, o si no existe rendimiento para la combinación línea/SKU.
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -2447,7 +2448,7 @@ paths:
     post:
       tags: [DraftWeeklyPlanTasks]
       summary: Crear tarea de plan borrador
-      description: Si se envía `line_id`, las horas se calculan con el rendimiento línea/SKU (400 si no existe).
+      description: Si se envía `line_id`, las horas se calculan con el rendimiento línea/SKU (400 si no existe). `operation_date` no puede ser una fecha pasada (400).
       requestBody:
         required: true
         content:
@@ -2482,6 +2483,7 @@ paths:
     put:
       tags: [DraftWeeklyPlanTasks]
       summary: Actualizar tarea de plan borrador
+      description: '`operation_date` no puede cambiarse a una fecha pasada (400); se permite conservar la que la tarea ya tiene.'
       requestBody:
         required: true
         content:
@@ -2662,6 +2664,7 @@ paths:
         - { name: skuCode, in: query, schema: { type: string }, description: Filtro parcial por código de SKU }
         - { name: operationDate, in: query, schema: { type: string, format: date } }
         - { name: noOperationDate, in: query, schema: { type: boolean }, description: Solo tareas sin fecha de operación }
+        - { name: status, in: query, schema: { type: integer, enum: [1, 2, 3, 4, 5] }, description: 'Estado de la tarea: 1 Pendiente Entrega Material de Empaque, 2 Lista para confirmación de asignaciones, 3 Lista para ejecución, 4 En Progreso, 5 Finalizada' }
       responses:
         '200':
           description: Tareas del Plan Semanal Obtenidas Correctamente
@@ -2682,7 +2685,7 @@ paths:
     post:
       tags: [WeeklyPlanTasks]
       summary: Crear tarea de plan semanal
-      description: '`pallets` y `hours` se calculan a partir del rendimiento y el SKU. Notifica por correo solo si la tarea se crea a partir de las 15:00 (America/Guatemala).'
+      description: '`pallets` y `hours` se calculan a partir del rendimiento y el SKU. Notifica por correo solo si la tarea se crea a partir de las 15:00 (America/Guatemala). `operation_date` no puede ser una fecha pasada (400); hoy sí se permite.'
       requestBody:
         required: true
         content:
@@ -2698,6 +2701,7 @@ paths:
                 line_sku_id: { type: integer, description: ID del rendimiento (línea/SKU) }
       responses:
         '201': { $ref: '#/components/responses/CreatedModel' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '500': { $ref: '#/components/responses/ServerError' }
@@ -2706,7 +2710,7 @@ paths:
     post:
       tags: [WeeklyPlanTasks]
       summary: Asignar fecha de operación a varias tareas
-      description: Notifica por correo las tareas cuya fecha cambió.
+      description: Notifica por correo las tareas cuya fecha cambió. `operation_date` no puede ser una fecha pasada (400).
       requestBody:
         required: true
         content:
@@ -2719,6 +2723,7 @@ paths:
                 operation_date: { type: string, format: date }
       responses:
         '200': { $ref: '#/components/responses/TrueData' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '500': { $ref: '#/components/responses/ServerError' }
@@ -2727,7 +2732,7 @@ paths:
     post:
       tags: [WeeklyPlanTasks]
       summary: Dividir una tarea en porciones
-      description: La suma de `boxes` de las porciones debe coincidir con las cajas de la tarea; no aplica a tareas iniciadas o con producción.
+      description: La suma de `boxes` de las porciones debe coincidir con las cajas de la tarea; no aplica a tareas iniciadas o con producción. Ninguna porción puede llevar una fecha de operación pasada (400).
       requestBody:
         required: true
         content:
@@ -2783,6 +2788,7 @@ paths:
     put:
       tags: [WeeklyPlanTasks]
       summary: Actualizar tarea de plan semanal
+      description: 'Registra en la bitácora los cambios de `boxes`, `operation_date` y `line_sku_id`; notifica por correo solo si alguno cambió y la edición se hace a partir de las 15:00 (America/Guatemala). `operation_date` no puede cambiarse a una fecha pasada (400); se permite conservar la que la tarea ya tiene.'
       requestBody:
         required: true
         content:
@@ -2806,6 +2812,7 @@ paths:
                 line_sku_id: { type: integer }
       responses:
         '200': { $ref: '#/components/responses/TrueData' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
@@ -2943,9 +2950,13 @@ paths:
           `product`: HORA = `created_at` del GRN, primero los campos `header` (repetidos en cada producto) y luego
           los `item`; `raw_material_id` se muestra como el nombre de la materia prima. Fila TOTAL con `=SUM` en las
           columnas numéricas, excepto `pallet_number` y porcentajes.
-        - **3. Tiempos Ineficientes:** una fila por tiempo muerto ordenada por inicio; fila TOTAL de horas.
+        - **3. Tiempos Ineficientes:** una fila por tiempo muerto ordenada por inicio, también los que no tienen cierre
+          (HORA FIN = `EN CURSO`, o `SIN CIERRE` si la tarea ya finalizó; su duración cuenta hasta el fin de la tarea o hasta el momento de la descarga).
+          TIEMPO HORAS en formato `h:mm:ss`; fila TOTAL con la suma.
         - **4. Material de Empaque:** una fila por item de la receta del SKU. CONSUMO = cajas × items_per_box
-          (2 decimales; `produced_boxes` si la tarea está finalizada; vacío si items_per_box es nulo o 0).
+          (2 decimales; vacío si items_per_box es nulo o 0). Cajas = `produced_boxes` si la tarea está finalizada; si no,
+          las registradas hasta el momento: `pallet` → suma de `boxes` de las tomas, `lot` → suma de `trimmed_lbs` /
+          presentación del SKU (redondeado). Las líneas `product` no registran cajas y usan las planificadas.
           DAÑO EN LÍNEA, DAÑO DE FÁBRICA y TIPO vacíos; % DESPERDICIO es fórmula.
 
         Hoja **Detalle Tripulación:** una fila por empleado asignado a la tarea con NOMBRE, CÓDIGO, POSICIÓN y
@@ -2975,13 +2986,18 @@ paths:
       tags: [WeeklyPlanTasks]
       summary: Actualizar el status de una tarea de plan semanal
       description: |
-        Corrección manual: permite pasar de cualquier status a cualquier otro. Solo modifica `status`; no toca
-        fechas, producción ni personal, y no envía correos. Para el flujo normal usar `/start` y `/end`.
+        Corrección manual: permite pasar de cualquier status a cualquier otro. No envía correos. Para el flujo
+        normal usar `/start` y `/end`. Enviar el status actual no hace cambios.
 
-        Efectos de saltarse el flujo (no se bloquean):
-        - Pasar a `5` sin `/end` deja `end_date` y la producción sin registrar.
-        - Sacar de `4` una tarea con tiempo muerto abierto impide cerrarlo hasta volver a `4`.
-        - Regresar a `2` una tarea con personal asignado: confirmar personal responde `400`.
+        Efectos según el status destino:
+        - `1` o `2`: la tarea queda como si nunca hubiera iniciado. **Elimina definitivamente** personal asignado,
+          tiempos muertos, capturas (tarimas, lotes, GRN y productos) y la devolución de material de empaque; deja en
+          `null` `start_date`, `end_date`, `produced_boxes`, `produced_pallets`, `weighed_pounds` y `waste_pounds`.
+          Conserva la entrega de material de empaque, las observaciones y la bitácora.
+        - `3` o `4` desde `5`: deja `end_date` en `null`.
+        - `5`: `start_date` y `end_date` toman la fecha/hora actual, aunque ya tuvieran valor. No registra producción.
+
+        Sacar de `4` hacia `3` o `5` una tarea con tiempo muerto abierto impide cerrarlo hasta volver a `4`.
 
         Requiere permiso `weekly-plan-tasks.update-status`.
       parameters:
@@ -4275,11 +4291,24 @@ paths:
       - { name: id, in: path, required: true, schema: { type: integer }, description: ID del tiempo muerto (weekly_plan_task_timeouts) }
     patch:
       tags: [WeeklyPlanTaskTimeouts]
-      summary: Editar tipo u observación de un tiempo muerto
+      summary: Editar tipo, observación o fechas de un tiempo muerto
       description: |
-        Solo con la tarea en status `4`; aplica a abiertos y cerrados. Ambos campos son opcionales;
-        los omitidos conservan su valor. `observation: null` la borra. Nunca cambia
-        `start_date`, `end_date` ni `duration_hours`.
+        Con la tarea en status `4` se pueden editar todos los campos; en status `5` (finalizada) solo las
+        fechas (`timeout_id` y `observation` se aceptan únicamente si no cambian). Aplica a abiertos y
+        cerrados. Todos los campos son opcionales;
+        los omitidos conservan su valor. `observation: null` la borra. Al cambiar fechas se recalcula
+        `duration_hours`. Enviar `end_date` en un tiempo muerto abierto lo cierra. Las fechas sin zona
+        horaria se interpretan en `America/Guatemala`.
+
+        Errores `400`:
+        - `Solo se pueden registrar tiempos muertos en una tarea en progreso`
+        - `En una tarea finalizada solo se pueden corregir las fechas del tiempo muerto`
+        - `No se puede quitar la fecha de fin de un tiempo muerto finalizado`
+        - `Las fechas del tiempo muerto no pueden ser futuras`
+        - `La fecha de fin no puede ser anterior a la fecha de inicio`
+        - `La fecha de inicio no puede ser anterior al inicio de la tarea`
+        - `Las fechas del tiempo muerto no pueden ser posteriores al fin de la tarea`
+        - `Las fechas se traslapan con otro tiempo muerto de la tarea`
       requestBody:
         required: true
         content:
@@ -4289,6 +4318,8 @@ paths:
               properties:
                 timeout_id: { type: integer }
                 observation: { type: [string, 'null'], maxLength: 500 }
+                start_date: { type: string, format: date-time, examples: ['2026-10-02T14:30:00.000000Z'] }
+                end_date: { type: [string, 'null'], format: date-time, description: '`null` solo se acepta si el tiempo muerto está abierto (no lo modifica)' }
       responses:
         '200': { $ref: '#/components/responses/NullData' }
         '400': { $ref: '#/components/responses/BadRequest' }

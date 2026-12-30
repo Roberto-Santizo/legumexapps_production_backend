@@ -4,6 +4,7 @@ namespace App\Services\DraftWeeklyPlanTasks;
 
 use App\Errors\BadRequestError;
 use App\Errors\NotFoundError;
+use App\Helpers\OperationDateValidator;
 use App\Interfaces\DraftWeeklyPlanTasks\DraftWeeklyPlanTasksServiceInterface;
 use App\Models\DraftWeeklyPlanTask;
 use App\Models\LineSku;
@@ -15,6 +16,8 @@ class DraftWeeklyPlanTasksService implements DraftWeeklyPlanTasksServiceInterfac
     #[Override]
     public function createDraftWeeklyPlanTask(array $data, mixed $user)
     {
+        OperationDateValidator::ensureIsNotPast($data['operation_date'] ?? null);
+
         $hours = isset($data['line_id']) ? $this->calculateHours($data) : 0;
 
         $payload = [
@@ -25,7 +28,7 @@ class DraftWeeklyPlanTasksService implements DraftWeeklyPlanTasksServiceInterfac
             'draft_weekly_plan_id' => $data['draft_weekly_plan_id'],
             'line_id' => $data['line_id'] ?? null,
             'sku_id' => $data['sku_id'],
-            'created_by' => $user->id
+            'created_by' => $user->id,
         ];
 
         return DraftWeeklyPlanTask::create($payload);
@@ -83,6 +86,8 @@ class DraftWeeklyPlanTasksService implements DraftWeeklyPlanTasksServiceInterfac
     {
         $draftWeeklyPlanTask = $this->getDraftWeeklyPlanTaskById($id);
 
+        OperationDateValidator::ensureIsNotPast($data['operation_date'] ?? null, $draftWeeklyPlanTask->operation_date);
+
         $data['hours'] = isset($data['line_id']) ? $this->calculateHours($data) : 0;
 
         $draftWeeklyPlanTask->update($data);
@@ -117,6 +122,6 @@ class DraftWeeklyPlanTasksService implements DraftWeeklyPlanTasksServiceInterfac
         $totalLbs = $data['boxes'] * $performance->sku->presentation;
         $lbs_performance = $performance->lbs_performance;
 
-        return  $lbs_performance > 0 ? $totalLbs / $performance->lbs_performance : 0;
+        return $lbs_performance > 0 ? $totalLbs / $performance->lbs_performance : 0;
     }
 }

@@ -4,6 +4,12 @@
     $headline = $productName ?: 'Tarea de plan semanal';
     $preheader = trim(($weeklyPlan ? $weeklyPlan.' · ' : '').$headline.' · '.$userName);
 
+    $taskDetails = array_filter([
+        'Código SKU' => $skuCode ?: '—',
+        'Cajas' => $boxes === null ? '—' : number_format($boxes),
+        'Pallets' => $pallets > 0 ? (string) round($pallets, 2) : null,
+    ], static fn (?string $value): bool => $value !== null);
+
     $ink = '#12211A';
     $muted = '#6E7B74';
     $line = '#E4E9E4';
@@ -63,6 +69,24 @@
                             <div style="font-family:{{ $sans }}; font-size:11px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:{{ $ink }};">{{ $eyebrow }}</div>
                             <h1 class="lx-headline" style="margin:10px 0 0 0; font-family:{{ $sans }}; font-size:25px; line-height:1.2; font-weight:700; letter-spacing:-0.02em; color:{{ $ink }};">{{ $headline }}</h1>
                             <div style="margin-top:8px; font-family:{{ $mono }}; font-size:13px; color:{{ $muted }};">{{ $lineName ? $lineName.' · ' : '' }}Tarea #{{ $taskId }}</div>
+                        </td>
+                    </tr>
+
+                    {{-- Información de la tarea --}}
+                    <tr>
+                        <td class="lx-pad" style="padding:0 32px 28px 32px;">
+                            <div style="font-family:{{ $sans }}; font-size:11px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:{{ $muted }}; padding-bottom:6px; border-bottom:1px solid {{ $line }};">
+                                Información de la tarea
+                            </div>
+
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                                @foreach ($taskDetails as $label => $value)
+                                    <tr>
+                                        <td width="45%" style="padding:10px 0 0 0; font-family:{{ $sans }}; font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:{{ $muted }};">{{ $label }}</td>
+                                        <td align="right" style="padding:10px 0 0 0; font-family:{{ $mono }}; font-size:14px; font-weight:600; color:{{ $ink }};">{{ $value }}</td>
+                                    </tr>
+                                @endforeach
+                            </table>
                         </td>
                     </tr>
 

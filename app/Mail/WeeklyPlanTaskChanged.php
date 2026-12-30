@@ -15,6 +15,11 @@ class WeeklyPlanTaskChanged extends Mailable
     use Queueable, SerializesModels;
 
     /**
+     * Hour of the day (0-23, app timezone) from which creating or editing a task sends this email.
+     */
+    private const SEND_FROM_HOUR = 15;
+
+    /**
      * Human readable label of every tracked field.
      *
      * @var array<string, string>
@@ -40,7 +45,18 @@ class WeeklyPlanTaskChanged extends Mailable
         protected ?string $weeklyPlan = null,
         protected ?string $productName = null,
         protected ?string $lineName = null,
+        protected ?string $skuCode = null,
+        protected ?int $boxes = null,
+        protected ?float $pallets = null,
     ) {}
+
+    /**
+     * Whether the current time is within the hours in which this email is sent.
+     */
+    public static function isWithinSendingHours(): bool
+    {
+        return now(config('app.timezone'))->hour >= self::SEND_FROM_HOUR;
+    }
 
     /**
      * Get the message envelope.
@@ -72,6 +88,9 @@ class WeeklyPlanTaskChanged extends Mailable
                 'weeklyPlan' => $this->weeklyPlan,
                 'productName' => $this->productName,
                 'lineName' => $this->lineName,
+                'skuCode' => $this->skuCode,
+                'boxes' => $this->boxes,
+                'pallets' => $this->pallets,
                 'logoUrl' => config('mail.logo_url'),
             ],
         );

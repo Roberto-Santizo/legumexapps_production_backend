@@ -2,16 +2,22 @@
 
 namespace App\Models;
 
-// use App\Observers\WeeklyPlanTaskObserver;
+use App\Observers\WeeklyPlanTaskObserver;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
-// use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
 
-// #[ObservedBy(WeeklyPlanTaskObserver::class)]
+#[ObservedBy(WeeklyPlanTaskObserver::class)]
 #[Fillable(['boxes', 'produced_boxes', 'pallets', 'produced_pallets', 'hours', 'weighed_pounds', 'waste_pounds', 'destination', 'operation_date', 'start_date', 'end_date', 'weekly_plan_id', 'line_sku_id', 'status', 'created_by'])]
 class WeeklyPlanTask extends Model
 {
     public const LOGGED_FIELDS = ['boxes', 'operation_date', 'line_sku_id'];
+
+    public const STATUS_PENDING_PACKING_MATERIAL = 1;
+
+    public const STATUS_PENDING_ASSIGNMENTS = 2;
+
+    public const STATUS_READY = 3;
 
     public const STATUS_IN_PROGRESS = 4;
 
@@ -23,9 +29,9 @@ class WeeklyPlanTask extends Model
      * @var array<int, string>
      */
     public const STATUS_LABELS = [
-        1 => 'Pendiente Entrega Material de Empaque',
-        2 => 'Lista para confirmación de asignaciónes',
-        3 => 'Lista para ejecución',
+        self::STATUS_PENDING_PACKING_MATERIAL => 'Pendiente Entrega Material de Empaque',
+        self::STATUS_PENDING_ASSIGNMENTS => 'Lista para confirmación de asignaciónes',
+        self::STATUS_READY => 'Lista para ejecución',
         self::STATUS_IN_PROGRESS => 'En Progreso',
         self::STATUS_FINISHED => 'Finalizada',
     ];

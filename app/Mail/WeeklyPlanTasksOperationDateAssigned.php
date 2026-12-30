@@ -17,7 +17,7 @@ class WeeklyPlanTasksOperationDateAssigned extends Mailable
     /**
      * Create a new message instance.
      *
-     * @param  array<int, array{id: int, oldOperationDate: ?string, productName: ?string, lineName: ?string, weeklyPlan: ?string}>  $tasks
+     * @param  array<int, array{id: int, oldOperationDate: ?string, productName: ?string, lineName: ?string, weeklyPlan: ?string, skuCode: ?string, boxes: int, pallets: float}>  $tasks
      */
     public function __construct(
         protected string $operationDate,

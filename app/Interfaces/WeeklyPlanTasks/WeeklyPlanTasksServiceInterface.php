@@ -3,6 +3,7 @@
 namespace App\Interfaces\WeeklyPlanTasks;
 
 use App\Enums\CaptureType;
+use App\Enums\PackingMaterialTransactionType;
 use App\Models\WeeklyPlanTask;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -18,6 +19,8 @@ interface WeeklyPlanTasksServiceInterface
     public function updateWeeklyPlanTaskById(array $data, string $id);
 
     public function updateWeeklyPlanTaskStatus(string $id, int $status): WeeklyPlanTask;
+
+    public function deletePackingMaterialTransactionsByType(WeeklyPlanTask $task, PackingMaterialTransactionType $type): void;
 
     public function deleteWeeklyPlanTaskById(string $id);
 

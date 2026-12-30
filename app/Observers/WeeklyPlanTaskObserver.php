@@ -63,7 +63,7 @@ class WeeklyPlanTaskObserver
     }
 
     /**
-     * Handle the WeeklyPlanTask "updated" event.
+     * Handle the WeeklyPlanTask "updated" event. Changes are always logged; the email is only sent within its sending hours.
      */
     public function updated(WeeklyPlanTask $weeklyPlanTask): void
     {
@@ -93,7 +93,7 @@ class WeeklyPlanTaskObserver
             ];
         }
 
-        if (! self::$sendsMail || $changes === []) {
+        if (! self::$sendsMail || $changes === [] || ! WeeklyPlanTaskChanged::isWithinSendingHours()) {
             return;
         }
 
@@ -108,13 +108,16 @@ class WeeklyPlanTaskObserver
             $mailContext['weeklyPlan'],
             $mailContext['productName'],
             $mailContext['lineName'],
+            $mailContext['skuCode'],
+            (int) $weeklyPlanTask->boxes,
+            (float) $weeklyPlanTask->pallets,
         ));
     }
 
     /**
-     * Resolve the weekly plan, product and line the task belongs to.
+     * Resolve the weekly plan, product, SKU code and line the task belongs to.
      *
-     * @return array{weeklyPlan: ?string, productName: ?string, lineName: ?string}
+     * @return array{weeklyPlan: ?string, productName: ?string, lineName: ?string, skuCode: ?string}
      */
     private function mailContext(WeeklyPlanTask $weeklyPlanTask): array
     {
@@ -125,6 +128,7 @@ class WeeklyPlanTaskObserver
             'weeklyPlan' => $weeklyPlan ? "Semana {$weeklyPlan->week} · {$weeklyPlan->year}" : null,
             'productName' => $performance?->sku?->product_name,
             'lineName' => $performance?->line?->name,
+            'skuCode' => $performance?->sku?->code,
         ];
     }
 
