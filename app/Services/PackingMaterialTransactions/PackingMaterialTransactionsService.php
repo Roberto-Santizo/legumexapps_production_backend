@@ -22,6 +22,10 @@ class PackingMaterialTransactionsService implements PackingMaterialTransactionsS
 {
     public function __construct(private WeeklyPlanTasksServiceInterface $weeklyPlanTasksService) {}
 
+    /**
+     * Register a packing material delivery. When its task is pending delivery (status 1), any delivery it already had
+     * is replaced by the new one.
+     */
     #[Override]
     public function createPackingMaterialTransaction(array $data)
     {
@@ -36,6 +40,15 @@ class PackingMaterialTransactionsService implements PackingMaterialTransactionsS
             $data['user_signature'] = $uploadedKeys[] = $this->uploadSignature($data['user_signature']);
 
             DB::transaction(function () use ($data, $items): void {
+                $isDelivery = (int) $data['type'] === PackingMaterialTransactionType::Delivery->value;
+                $task = $isDelivery && ! empty($data['weekly_plan_task_id'])
+                    ? WeeklyPlanTask::lockForUpdate()->find($data['weekly_plan_task_id'])
+                    : null;
+
+                if ($task && (int) $task->status === WeeklyPlanTask::STATUS_PENDING_PACKING_MATERIAL) {
+                    $this->weeklyPlanTasksService->deletePackingMaterialTransactionsByType($task, PackingMaterialTransactionType::Delivery);
+                }
+
                 $packingMaterialTransaction = PackingMaterialTransaction::create($data);
 
                 foreach ($items as $item) {
@@ -43,9 +56,8 @@ class PackingMaterialTransactionsService implements PackingMaterialTransactionsS
                     PackingMaterialTransactionItem::create($item);
                 }
 
-                if (! empty($data['weekly_plan_task_id']) && $packingMaterialTransaction->type === PackingMaterialTransactionType::Delivery) {
-                    $task = WeeklyPlanTask::find($data['weekly_plan_task_id']);
-                    $task->status = 2;
+                if ($task) {
+                    $task->status = WeeklyPlanTask::STATUS_PENDING_ASSIGNMENTS;
                     $task->save();
                 }
             });

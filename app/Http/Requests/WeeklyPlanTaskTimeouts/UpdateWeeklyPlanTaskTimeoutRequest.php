@@ -25,6 +25,8 @@ class UpdateWeeklyPlanTaskTimeoutRequest extends FormRequest
         return [
             'timeout_id' => ['sometimes', 'required', 'integer', 'exists:timeouts,id'],
             'observation' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'start_date' => ['sometimes', 'required', 'date'],
+            'end_date' => ['sometimes', 'nullable', 'date'],
         ];
     }
 
@@ -37,6 +39,11 @@ class UpdateWeeklyPlanTaskTimeoutRequest extends FormRequest
 
             'observation.string' => 'La observación debe ser un texto.',
             'observation.max' => 'La observación no puede superar los 500 caracteres.',
+
+            'start_date.required' => 'La fecha de inicio es obligatoria.',
+            'start_date.date' => 'La fecha de inicio debe ser una fecha válida.',
+
+            'end_date.date' => 'La fecha de fin debe ser una fecha válida.',
         ];
     }
 }

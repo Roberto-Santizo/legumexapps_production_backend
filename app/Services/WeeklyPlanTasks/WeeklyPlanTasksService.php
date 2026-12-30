@@ -8,6 +8,7 @@ use App\Enums\PackingMaterialTransactionType;
 use App\Errors\BadRequestError;
 use App\Errors\NotFoundError;
 use App\Helpers\MailHandler;
+use App\Helpers\OperationDateValidator;
 use App\Interfaces\WeeklyPlanTasks\WeeklyPlanTasksServiceInterface;
 use App\Mail\PackingMaterialReturnRequired;
 use App\Mail\WeeklyPlanTaskChanged;
@@ -25,16 +26,13 @@ use Override;
 
 class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 {
-    /**
-     * Hour of the day (0-23, app timezone) from which creating a task sends the notification email.
-     */
-    private const CREATED_MAIL_FROM_HOUR = 15;
-
     public function __construct(private PackingMaterialReturnCalculator $packingMaterialReturnCalculator) {}
 
     #[Override]
     public function createWeeklyPlanTask(array $data, mixed $user)
     {
+        OperationDateValidator::ensureIsNotPast($data['operation_date']);
+
         $performance = LineSku::find($data['line_sku_id'], ['*'])->load(['sku']);
         $sku = $performance->sku;
         $total_lbs = $data['boxes'] * $sku->presentation;
@@ -52,7 +50,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 
         $weeklyPlanTask = WeeklyPlanTask::create($payload);
 
-        if (now(config('app.timezone'))->hour >= self::CREATED_MAIL_FROM_HOUR) {
+        if (WeeklyPlanTaskChanged::isWithinSendingHours()) {
             $this->notifyWeeklyPlanTaskCreated($weeklyPlanTask, $performance, $user->name);
         }
 
@@ -82,6 +80,9 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
             $weeklyPlan ? "Semana {$weeklyPlan->week} · {$weeklyPlan->year}" : null,
             $performance->sku?->product_name,
             $performance->line?->name,
+            $performance->sku?->code,
+            (int) $task->boxes,
+            (float) $task->pallets,
         ));
     }
 
@@ -127,6 +128,10 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
             $query->whereNull('operation_date');
         }
 
+        if ($request->query('status')) {
+            $query->where('status', $request->query('status'));
+        }
+
         if ($limit) {
             return $query->paginate($limit);
         }
@@ -157,21 +162,82 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
     public function updateWeeklyPlanTaskById(array $data, string $id)
     {
         $weeklyPlanTask = $this->getWeeklyPlanTaskById($id);
+        OperationDateValidator::ensureIsNotPast($data['operation_date'] ?? null, $weeklyPlanTask->operation_date);
         $weeklyPlanTask->update($data);
 
         return true;
     }
 
     /**
-     * Manual correction of the task status: any status can be set from any other, and nothing else is modified.
+     * Manual correction of the task status: any status can be set from any other.
+     * Moving to status 1 or 2 resets the task as if it had never started, moving to 5 stamps both dates with the
+     * current time and reopening a finished task clears its end date. Sending the current status changes nothing.
      */
     #[Override]
     public function updateWeeklyPlanTaskStatus(string $id, int $status): WeeklyPlanTask
     {
         $weeklyPlanTask = $this->getWeeklyPlanTaskById($id);
-        $weeklyPlanTask->update(['status' => $status]);
 
-        return $weeklyPlanTask;
+        DB::transaction(function () use ($weeklyPlanTask, $status): void {
+            $lockedTask = WeeklyPlanTask::lockForUpdate()->find($weeklyPlanTask->id);
+            $currentStatus = (int) $lockedTask->status;
+
+            if ($currentStatus === $status) {
+                return;
+            }
+
+            $attributes = ['status' => $status];
+
+            if (in_array($status, [WeeklyPlanTask::STATUS_PENDING_PACKING_MATERIAL, WeeklyPlanTask::STATUS_PENDING_ASSIGNMENTS], true)) {
+                $this->deleteExecutionRecords($lockedTask);
+
+                $attributes += [
+                    'start_date' => null,
+                    'end_date' => null,
+                    'produced_boxes' => null,
+                    'produced_pallets' => null,
+                    'weighed_pounds' => null,
+                    'waste_pounds' => null,
+                ];
+            } elseif ($status === WeeklyPlanTask::STATUS_FINISHED) {
+                $now = now();
+                $attributes += ['start_date' => $now, 'end_date' => $now];
+            } elseif ($currentStatus === WeeklyPlanTask::STATUS_FINISHED) {
+                $attributes['end_date'] = null;
+            }
+
+            $lockedTask->update($attributes);
+        });
+
+        return $this->getWeeklyPlanTaskById($id);
+    }
+
+    /**
+     * Permanently delete everything recorded since the employees confirmation: assignments (removed ones included),
+     * timeouts, captures and the packing material return. Deliveries, observations and the change log are kept.
+     */
+    private function deleteExecutionRecords(WeeklyPlanTask $task): void
+    {
+        $task->employees()->withTrashed()->forceDelete();
+        $task->timeouts()->delete();
+        $task->performanceRecords()->delete();
+        $task->lotRecords()->delete();
+        $task->productRecords()->delete();
+        $task->grnRecords()->delete();
+
+        $this->deletePackingMaterialTransactionsByType($task, PackingMaterialTransactionType::Return);
+    }
+
+    /**
+     * Delete the packing material transactions of the given type registered for a task, along with their items.
+     */
+    #[Override]
+    public function deletePackingMaterialTransactionsByType(WeeklyPlanTask $task, PackingMaterialTransactionType $type): void
+    {
+        $transactionIds = $task->packingMaterialTransactions()->where('type', $type)->pluck('id');
+
+        PackingMaterialTransactionItem::whereIn('pm_transaction_id', $transactionIds)->delete();
+        $task->packingMaterialTransactions()->whereKey($transactionIds)->delete();
     }
 
     #[Override]
@@ -186,6 +252,8 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
     #[Override]
     public function assignOperationDate(array $tasksIds, string $operationDate)
     {
+        OperationDateValidator::ensureIsNotPast($operationDate);
+
         $changedTasks = WeeklyPlanTaskObserver::withoutMail(function () use ($tasksIds, $operationDate) {
             return DB::transaction(function () use ($tasksIds, $operationDate) {
                 $tasks = WeeklyPlanTask::with(['weeklyPlan', 'performance.sku', 'performance.line'])
@@ -207,6 +275,9 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
                             'productName' => $task->performance?->sku?->product_name,
                             'lineName' => $task->performance?->line?->name,
                             'weeklyPlan' => $weeklyPlan ? "Semana {$weeklyPlan->week} · {$weeklyPlan->year}" : null,
+                            'skuCode' => $task->performance?->sku?->code,
+                            'boxes' => (int) $task->boxes,
+                            'pallets' => (float) $task->pallets,
                         ];
                     }
                 }
@@ -245,6 +316,10 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
         $portionsBoxes = array_sum(array_column($portions, 'boxes'));
         if ($portionsBoxes !== $task->boxes) {
             throw new BadRequestError("La suma de las cajas divididas ({$portionsBoxes}) no coincide con el total de la tarea ({$task->boxes})");
+        }
+
+        foreach ($portions as $portion) {
+            OperationDateValidator::ensureIsNotPast($portion['operation_date']);
         }
 
         $performance = $task->performance;

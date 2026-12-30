@@ -10,12 +10,14 @@ use App\Models\WeeklyPlanTask;
 use App\Models\WeeklyPlanTaskEmployee;
 use App\Models\WeeklyPlanTaskGrnRecord;
 use App\Models\WeeklyPlanTaskProductRecord;
+use App\Models\WeeklyPlanTaskTimeout;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
+use Maatwebsite\Excel\Concerns\WithPreCalculateFormulas;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -30,9 +32,10 @@ use Throwable;
 /**
  * "Control de Unidades de Producción" de una tarea: encabezado, tripulación, producción de la línea según su
  * capture_type, tiempos ineficientes y material de empaque. El layout se arma desde código en AfterSheet.
- * Una segunda hoja lleva el detalle de la tripulación (WeeklyPlanTaskCrewExport).
+ * Una segunda hoja lleva el detalle de la tripulación (WeeklyPlanTaskCrewExport). Las fórmulas se guardan ya calculadas
+ * para que los totales se vean también en la Vista protegida de Excel y en visores que no recalculan.
  */
-class WeeklyPlanTaskProductionControlExport implements WithEvents, WithMultipleSheets, WithTitle
+class WeeklyPlanTaskProductionControlExport implements WithEvents, WithMultipleSheets, WithPreCalculateFormulas, WithTitle
 {
     private const FIRST_COLUMN = 2;
 
@@ -42,7 +45,11 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithMultipleS
 
     private const DATETIME_FORMAT = 'dd-mm-yyyy hh:mm';
 
+    private const DATETIME_SECONDS_FORMAT = 'dd-mm-yyyy hh:mm:ss';
+
     private const TIME_FORMAT = 'hh:mm';
+
+    private const DURATION_FORMAT = '[h]:mm:ss';
 
     private const INTEGER_FORMAT = '0';
 
@@ -57,6 +64,10 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithMultipleS
     private const NO_OPERATION_DATE = 'SIN PROGRAMACIÓN';
 
     private const HEADER_LAST_ROW = 11;
+
+    private const OPEN_TIMEOUT = 'EN CURSO';
+
+    private const UNCLOSED_TIMEOUT = 'SIN CIERRE';
 
     public const NO_ACTIVITY = 'SIN ACTIVIDAD';
 
@@ -406,7 +417,8 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithMultipleS
     }
 
     /**
-     * Sección 3: una fila por tiempo muerto de la tarea (ya ordenados por inicio), más la fila TOTAL de horas.
+     * Sección 3: una fila por tiempo muerto de la tarea (ya ordenados por inicio), también los que no se han cerrado, más
+     * la fila TOTAL. Se muestran segundos porque un tiempo corto en horas decimales se vería como 0.00.
      */
     private function writeTimeoutsSection(Worksheet $sheet, int $row): int
     {
@@ -418,18 +430,20 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithMultipleS
         $headerRow = $row + 2;
         $this->writeTableHeader($sheet, $headerRow, $headings);
 
+        $openLabel = $this->task->end_date ? self::UNCLOSED_TIMEOUT : self::OPEN_TIMEOUT;
+
         $currentRow = $headerRow + 1;
         foreach ($this->task->timeouts as $timeout) {
             $this->writeValue($sheet, $this->cell(self::FIRST_COLUMN, $currentRow), $timeout->timeout?->name);
-            $this->writeValue($sheet, $this->cell(self::FIRST_COLUMN + 1, $currentRow), $this->toExcelDateTime($timeout->start_date), self::DATETIME_FORMAT);
-            $this->writeValue($sheet, $this->cell(self::FIRST_COLUMN + 2, $currentRow), $this->toExcelDateTime($timeout->end_date), self::DATETIME_FORMAT);
-            $this->writeValue($sheet, $this->cell($hoursColumn, $currentRow), $this->toNumber($timeout->duration_hours), self::DECIMAL_FORMAT);
+            $this->writeValue($sheet, $this->cell(self::FIRST_COLUMN + 1, $currentRow), $this->toExcelDateTime($timeout->start_date), self::DATETIME_SECONDS_FORMAT);
+            $this->writeValue($sheet, $this->cell(self::FIRST_COLUMN + 2, $currentRow), $this->toExcelDateTime($timeout->end_date) ?? $openLabel, self::DATETIME_SECONDS_FORMAT);
+            $this->writeValue($sheet, $this->cell($hoursColumn, $currentRow), $this->timeoutDuration($timeout), self::DURATION_FORMAT);
             $this->writeValue($sheet, $this->cell(self::FIRST_COLUMN + 4, $currentRow), $timeout->observation);
             $currentRow++;
         }
 
         $totalRow = $currentRow;
-        $this->writeSumFormula($sheet, $hoursColumn, $headerRow, $totalRow, self::DECIMAL_FORMAT);
+        $this->writeSumFormula($sheet, $hoursColumn, $headerRow, $totalRow, self::DURATION_FORMAT);
         $this->writeTotalLabel($sheet, $totalRow);
 
         $this->styleTable($sheet, $headerRow, $totalRow, $lastColumn);
@@ -438,8 +452,19 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithMultipleS
     }
 
     /**
-     * Sección 4: una fila por item de la receta de empaque del SKU. CONSUMO es la receta teórica; los daños y el
-     * tipo se llenan a mano y % DESPERDICIO se recalcula con fórmula.
+     * Duración como fracción del día de Excel. Un tiempo sin cierre cuenta hasta el fin de la tarea o, si sigue en
+     * progreso, hasta el momento de la descarga.
+     */
+    private function timeoutDuration(WeeklyPlanTaskTimeout $timeout): float
+    {
+        $endDate = $timeout->end_date ?? $this->toCarbon($this->task->end_date) ?? now();
+
+        return max($timeout->start_date->diffInSeconds($endDate), 0) / 86400;
+    }
+
+    /**
+     * Sección 4: una fila por item de la receta de empaque del SKU. CONSUMO es la receta por las cajas consumidas; los
+     * daños y el tipo se llenan a mano y % DESPERDICIO se recalcula con fórmula.
      */
     private function writePackingMaterialSection(Worksheet $sheet, int $row): int
     {
@@ -447,7 +472,7 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithMultipleS
         $lastColumn = self::FIRST_COLUMN + count($headings) - 1;
         $sku = $this->task->performance?->sku;
         $recipeItems = $sku?->packingMaterialItems ?? collect();
-        $boxes = $this->task->status == WeeklyPlanTask::STATUS_FINISHED ? $this->task->produced_boxes : $this->task->boxes;
+        $boxes = $this->consumedBoxes();
 
         $this->writeSectionTitle($sheet, $row, $lastColumn, '4. MATERIAL DE EMPAQUE');
         $headerRow = $row + 2;
@@ -473,6 +498,28 @@ class WeeklyPlanTaskProductionControlExport implements WithEvents, WithMultipleS
         $this->styleTable($sheet, $headerRow, $currentRow, $lastColumn, hasTotalRow: false);
 
         return $currentRow + 2;
+    }
+
+    /**
+     * Cajas que consumieron material: las producidas si la tarea está finalizada; si no, las registradas hasta el momento
+     * en las tomas, con la misma conversión que el cierre de la tarea (en lotes, libras recortadas / presentación). Las
+     * líneas product no registran cajas, así que usan las planificadas.
+     */
+    private function consumedBoxes(): int|float
+    {
+        if ($this->task->status == WeeklyPlanTask::STATUS_FINISHED && $this->task->produced_boxes !== null) {
+            return (float) $this->task->produced_boxes;
+        }
+
+        $presentation = (float) $this->task->performance?->sku?->presentation;
+
+        return match ($this->task->performance?->line?->capture_type) {
+            CaptureType::Pallet => $this->task->performanceRecords->sum(fn ($record): float => (float) $record->boxes),
+            CaptureType::Lot => $presentation > 0
+                ? round($this->task->lotRecords->sum(fn ($record): float => (float) $record->trimmed_lbs) / $presentation)
+                : 0,
+            default => (float) $this->task->boxes,
+        };
     }
 
     /**

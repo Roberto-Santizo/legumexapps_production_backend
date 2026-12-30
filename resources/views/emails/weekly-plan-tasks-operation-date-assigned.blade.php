@@ -96,12 +96,18 @@
                                             'Tarea #'.$task['id'],
                                             $showPlanPerTask ? ($task['weeklyPlan'] ?? null) : null,
                                         ]);
+                                        $quantities = array_filter([
+                                            'SKU '.($task['skuCode'] ?? '—'),
+                                            number_format($task['boxes']).' cajas',
+                                            $task['pallets'] > 0 ? round($task['pallets'], 2).' pallets' : null,
+                                        ]);
                                         $previousDate = $formatDate($task['oldOperationDate'] ?? null);
                                     @endphp
                                     <tr>
                                         <td style="padding:16px 0 16px 16px; border-left:2px solid {{ $accent }};{{ $loop->first ? '' : ' border-top:1px solid '.$line.';' }}">
                                             <div style="font-family:{{ $sans }}; font-size:15px; font-weight:600; line-height:1.3; color:{{ $ink }};">{{ $task['productName'] ?? 'Producto sin asignar' }}</div>
                                             <div style="margin-top:5px; font-family:{{ $mono }}; font-size:12px; color:{{ $muted }};">{{ implode(' · ', $meta) }}</div>
+                                            <div style="margin-top:7px; font-family:{{ $mono }}; font-size:13px; font-weight:600; color:{{ $ink }};">{{ implode(' · ', $quantities) }}</div>
                                             <div style="margin-top:7px; font-family:{{ $mono }}; font-size:13px; color:{{ $muted }};">
                                                 Fecha anterior:
                                                 @if ($previousDate)
