@@ -9,7 +9,7 @@ Cada feature `<Feature>` (plural, PascalCase) tiene:
 - `app/Interfaces/<Feature>/<Feature>ServiceInterface.php` — contrato del servicio.
 - `app/Services/<Feature>/<Feature>Service.php` — lógica de negocio; métodos con `#[Override]`. Devuelve modelos/colecciones/paginadores crudos, **nunca** arma el JSON.
 - `app/Providers/<Feature>/<Feature>Provider.php` — `bind(Interface, Service)`; registrar en `bootstrap/providers.php`.
-- `app/Http/Requests/<Feature>/` — FormRequests (`Create…Request`, `Update…Request`). Compartidos en `app/Http/Requests/shared/`.
+- `app/Http/Requests/<Feature>/` — FormRequests (`Create…Request`, `Update…Request`). Compartidos en `app/Http/Requests/Shared/`.
 - `app/Http/Resources/<Feature>/` — `<Model>Resource` + `Paginated<Feature>Resource` (`data`, `total`, `currentPage`, `lastPage`). Todo formateo de salida va aquí.
 - `app/Http/Controllers/<Feature>Controller.php` — inyecta la interface por método; cada acción en `try/catch` devolviendo `ResponseHandler::success($data, '<Mensaje en español>', $code)` o `ResponseHandler::error($th)`.
 - `routes/<feature>.php` — rutas bajo `Route::middleware('jwt.auth')`; incluir con `require` en `routes/api.php`. Rutas custom (ej. `uploadFile`) antes de `apiResource`. Cada ruta lleva `->middleware('permission:<recurso>.<accion>')` (ver Permisos).
