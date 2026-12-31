@@ -27,27 +27,26 @@ class WeeklyPlanTaskChanged extends Mailable
     public const FIELD_LABELS = [
         'boxes' => 'Cajas',
         'operation_date' => 'Fecha de operación',
-        'line_sku_id' => 'Línea/SKU',
+        'line_sku_id' => 'Línea / SKU',
     ];
 
     /**
      * Create a new message instance.
      *
      * @param  'created'|'updated'  $event
-     * @param  array<int, array{field: string, old: ?string, new: ?string}>  $changes
+     * @param  array<int, array{field: string, old: ?string, new: ?string}>  $changes  Only for updates; line_sku_id values must already be readable text, not ids.
      */
     public function __construct(
         protected string $event,
-        protected int $taskId,
         protected string $userName,
         protected Carbon $changedAt,
-        protected array $changes,
-        protected ?string $weeklyPlan = null,
+        protected array $changes = [],
         protected ?string $productName = null,
         protected ?string $lineName = null,
         protected ?string $skuCode = null,
         protected ?int $boxes = null,
         protected ?float $pallets = null,
+        protected ?string $operationDate = null,
     ) {}
 
     /**
@@ -63,12 +62,8 @@ class WeeklyPlanTaskChanged extends Mailable
      */
     public function envelope(): Envelope
     {
-        $subject = $this->event === 'created'
-            ? "Nueva tarea de plan semanal #{$this->taskId}"
-            : "Cambios en la tarea de plan semanal #{$this->taskId}";
-
         return new Envelope(
-            subject: $subject,
+            subject: $this->event === 'created' ? 'TAREA CREADA' : 'TAREA ACTUALIZADA',
         );
     }
 
@@ -81,16 +76,12 @@ class WeeklyPlanTaskChanged extends Mailable
             view: 'emails.weekly-plan-task-changed',
             with: [
                 'event' => $this->event,
-                'taskId' => $this->taskId,
                 'userName' => $this->userName,
                 'changedAt' => $this->changedAt,
-                'changes' => $this->labelledChanges(),
-                'weeklyPlan' => $this->weeklyPlan,
+                'changes' => $this->readableChanges(),
                 'productName' => $this->productName,
                 'lineName' => $this->lineName,
-                'skuCode' => $this->skuCode,
-                'boxes' => $this->boxes,
-                'pallets' => $this->pallets,
+                'taskDetails' => $this->taskDetails(),
                 'logoUrl' => config('mail.logo_url'),
             ],
         );
@@ -107,17 +98,49 @@ class WeeklyPlanTaskChanged extends Mailable
     }
 
     /**
-     * Attach the Spanish label of each tracked field to the change list.
+     * Current data of the task, leaving out what is empty or already listed as a change.
      *
-     * @return array<int, array{field: string, label: string, old: ?string, new: ?string}>
+     * @return array<string, string>
      */
-    private function labelledChanges(): array
+    private function taskDetails(): array
     {
-        return array_map(static fn (array $change): array => [
-            'field' => $change['field'],
+        $changedFields = array_column($this->changes, 'field');
+
+        return array_filter([
+            'Fecha de operación' => in_array('operation_date', $changedFields, true) ? null : $this->formatValue('operation_date', $this->operationDate),
+            'SKU' => in_array('line_sku_id', $changedFields, true) ? null : $this->skuCode,
+            'Cajas' => in_array('boxes', $changedFields, true) || $this->boxes === null ? null : number_format($this->boxes),
+            'Pallets' => $this->pallets > 0 ? (string) round($this->pallets, 2) : null,
+        ], static fn (?string $value): bool => $value !== null);
+    }
+
+    /**
+     * Attach the Spanish label to each change and format its values for reading.
+     *
+     * @return array<int, array{label: string, old: ?string, new: ?string}>
+     */
+    private function readableChanges(): array
+    {
+        return array_map(fn (array $change): array => [
             'label' => self::FIELD_LABELS[$change['field']] ?? $change['field'],
-            'old' => $change['old'],
-            'new' => $change['new'],
+            'old' => $this->formatValue($change['field'], $change['old']),
+            'new' => $this->formatValue($change['field'], $change['new']),
         ], $this->changes);
+    }
+
+    /**
+     * Format the raw value of a tracked field for reading.
+     */
+    private function formatValue(string $field, ?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        return match ($field) {
+            'boxes' => number_format((float) $value),
+            'operation_date' => Carbon::parse($value)->format('d/m/Y'),
+            default => $value,
+        };
     }
 }

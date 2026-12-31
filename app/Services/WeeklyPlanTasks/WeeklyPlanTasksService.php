@@ -63,26 +63,16 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
      */
     private function notifyWeeklyPlanTaskCreated(WeeklyPlanTask $task, LineSku $performance, string $userName): void
     {
-        $weeklyPlan = $task->weeklyPlan()->first();
-
-        $changes = array_map(fn (string $field): array => [
-            'field' => $field,
-            'old' => null,
-            'new' => $task->{$field} === null ? null : (string) $task->{$field},
-        ], WeeklyPlanTask::LOGGED_FIELDS);
-
         MailHandler::notifyWeeklyPlanTaskRecipients(new WeeklyPlanTaskChanged(
-            'created',
-            $task->id,
-            $userName,
-            now(config('app.timezone')),
-            $changes,
-            $weeklyPlan ? "Semana {$weeklyPlan->week} · {$weeklyPlan->year}" : null,
-            $performance->sku?->product_name,
-            $performance->line?->name,
-            $performance->sku?->code,
-            (int) $task->boxes,
-            (float) $task->pallets,
+            event: 'created',
+            userName: $userName,
+            changedAt: now(config('app.timezone')),
+            productName: $performance->sku?->product_name,
+            lineName: $performance->line?->name,
+            skuCode: $performance->sku?->code,
+            boxes: (int) $task->boxes,
+            pallets: (float) $task->pallets,
+            operationDate: $task->operation_date === null ? null : (string) $task->operation_date,
         ));
     }
 
@@ -256,7 +246,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 
         $changedTasks = WeeklyPlanTaskObserver::withoutMail(function () use ($tasksIds, $operationDate) {
             return DB::transaction(function () use ($tasksIds, $operationDate) {
-                $tasks = WeeklyPlanTask::with(['weeklyPlan', 'performance.sku', 'performance.line'])
+                $tasks = WeeklyPlanTask::with(['performance.sku', 'performance.line'])
                     ->whereIn('id', $tasksIds)
                     ->get();
                 $changedTasks = [];
@@ -267,14 +257,10 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
                     $task->update(['operation_date' => $operationDate]);
 
                     if ($task->wasChanged('operation_date')) {
-                        $weeklyPlan = $task->weeklyPlan;
-
                         $changedTasks[] = [
-                            'id' => $task->id,
                             'oldOperationDate' => $previousOperationDate === null ? null : (string) $previousOperationDate,
                             'productName' => $task->performance?->sku?->product_name,
                             'lineName' => $task->performance?->line?->name,
-                            'weeklyPlan' => $weeklyPlan ? "Semana {$weeklyPlan->week} · {$weeklyPlan->year}" : null,
                             'skuCode' => $task->performance?->sku?->code,
                             'boxes' => (int) $task->boxes,
                             'pallets' => (float) $task->pallets,

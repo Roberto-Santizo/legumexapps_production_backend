@@ -1,14 +1,8 @@
 @php
     $isCreated = $event === 'created';
     $eyebrow = $isCreated ? 'Tarea creada' : 'Tarea actualizada';
-    $headline = $productName ?: 'Tarea de plan semanal';
-    $preheader = trim(($weeklyPlan ? $weeklyPlan.' · ' : '').$headline.' · '.$userName);
-
-    $taskDetails = array_filter([
-        'Código SKU' => $skuCode ?: '—',
-        'Cajas' => $boxes === null ? '—' : number_format($boxes),
-        'Pallets' => $pallets > 0 ? (string) round($pallets, 2) : null,
-    ], static fn (?string $value): bool => $value !== null);
+    $headline = $productName ?: 'Producto sin asignar';
+    $preheader = implode(' · ', array_filter([$headline, $lineName]));
 
     $ink = '#12211A';
     $muted = '#6E7B74';
@@ -43,7 +37,7 @@
             <td class="lx-shell" align="center" style="padding:32px 16px;">
                 <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:560px; background-color:#FFFFFF; border:1px solid {{ $line }}; border-radius:4px;">
 
-                    {{-- Encabezado: logo y plan semanal --}}
+                    {{-- Encabezado: logo --}}
                     <tr>
                         <td class="lx-pad" style="padding:22px 32px; border-bottom:1px solid {{ $line }};">
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -55,24 +49,24 @@
                                             <span style="font-family:{{ $sans }}; font-size:15px; font-weight:700; letter-spacing:-0.01em; color:{{ $ink }};">{{ config('app.name') }}</span>
                                         @endif
                                     </td>
-                                    <td align="right" valign="middle" style="font-family:{{ $mono }}; font-size:11px; letter-spacing:0.06em; text-transform:uppercase; color:{{ $muted }};">
-                                        {{ $weeklyPlan ?: 'Plan semanal' }}
-                                    </td>
                                 </tr>
                             </table>
                         </td>
                     </tr>
 
-                    {{-- Producto y tarea --}}
+                    {{-- Producto y línea --}}
                     <tr>
                         <td class="lx-pad" style="padding:32px 32px 24px 32px;">
                             <div style="font-family:{{ $sans }}; font-size:11px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:{{ $ink }};">{{ $eyebrow }}</div>
                             <h1 class="lx-headline" style="margin:10px 0 0 0; font-family:{{ $sans }}; font-size:25px; line-height:1.2; font-weight:700; letter-spacing:-0.02em; color:{{ $ink }};">{{ $headline }}</h1>
-                            <div style="margin-top:8px; font-family:{{ $mono }}; font-size:13px; color:{{ $muted }};">{{ $lineName ? $lineName.' · ' : '' }}Tarea #{{ $taskId }}</div>
+                            @if ($lineName)
+                                <div style="margin-top:8px; font-family:{{ $mono }}; font-size:13px; color:{{ $muted }};">{{ $lineName }}</div>
+                            @endif
                         </td>
                     </tr>
 
                     {{-- Información de la tarea --}}
+                    @if ($taskDetails !== [])
                     <tr>
                         <td class="lx-pad" style="padding:0 32px 28px 32px;">
                             <div style="font-family:{{ $sans }}; font-size:11px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:{{ $muted }}; padding-bottom:6px; border-bottom:1px solid {{ $line }};">
@@ -89,12 +83,14 @@
                             </table>
                         </td>
                     </tr>
+                    @endif
 
-                    {{-- Cambios --}}
+                    {{-- Cambios (solo al actualizar) --}}
+                    @if ($changes !== [])
                     <tr>
                         <td class="lx-pad" style="padding:0 32px 8px 32px;">
                             <div style="font-family:{{ $sans }}; font-size:11px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:{{ $muted }}; padding-bottom:6px; border-bottom:1px solid {{ $line }};">
-                                {{ $isCreated ? 'Datos registrados' : 'Cambios' }}
+                                Cambios
                             </div>
 
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -103,10 +99,8 @@
                                         <td style="padding:16px 0 16px 16px; border-left:2px solid {{ $accent }};{{ $loop->first ? '' : ' border-top:1px solid '.$line.';' }}">
                                             <div style="font-family:{{ $sans }}; font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:{{ $muted }};">{{ $change['label'] }}</div>
                                             <div style="margin-top:7px; font-family:{{ $mono }}; font-size:15px; line-height:1.4; color:{{ $ink }};">
-                                                @unless ($isCreated)
-                                                    <span style="color:{{ $muted }}; text-decoration:line-through;">{{ $change['old'] ?? '—' }}</span>
-                                                    <span style="color:{{ $muted }}; padding:0 8px;">&rarr;</span>
-                                                @endunless
+                                                <span style="color:{{ $muted }}; text-decoration:line-through;">{{ $change['old'] ?? '—' }}</span>
+                                                <span style="color:{{ $muted }}; padding:0 8px;">&rarr;</span>
                                                 <span style="display:inline-block; padding:3px 9px; background-color:{{ $accentSoft }}; color:{{ $accent }}; font-weight:700; border-radius:3px;">{{ $change['new'] ?? '—' }}</span>
                                             </div>
                                         </td>
@@ -115,17 +109,18 @@
                             </table>
                         </td>
                     </tr>
+                    @endif
 
-                    {{-- Autor y fecha del cambio --}}
+                    {{-- Autor y fecha --}}
                     <tr>
                         <td class="lx-pad" style="padding:24px 32px 30px 32px;">
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid {{ $line }};">
                                 <tr>
-                                    <td width="45%" style="padding:16px 0 0 0; font-family:{{ $sans }}; font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:{{ $muted }};">Registrado por</td>
+                                    <td width="45%" style="padding:16px 0 0 0; font-family:{{ $sans }}; font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:{{ $muted }};">{{ $isCreated ? 'Creada por' : 'Actualizada por' }}</td>
                                     <td align="right" style="padding:16px 0 0 0; font-family:{{ $sans }}; font-size:14px; font-weight:600; color:{{ $ink }};">{{ $userName }}</td>
                                 </tr>
                                 <tr>
-                                    <td style="padding:8px 0 0 0; font-family:{{ $sans }}; font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:{{ $muted }};">Fecha del cambio</td>
+                                    <td style="padding:8px 0 0 0; font-family:{{ $sans }}; font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:{{ $muted }};">Fecha y hora</td>
                                     <td align="right" style="padding:8px 0 0 0; font-family:{{ $mono }}; font-size:14px; color:{{ $ink }};">{{ $changedAt->format('d/m/Y H:i') }}</td>
                                 </tr>
                             </table>

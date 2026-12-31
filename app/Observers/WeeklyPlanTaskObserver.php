@@ -5,6 +5,7 @@ namespace App\Observers;
 use App\Errors\BadRequestError;
 use App\Helpers\MailHandler;
 use App\Mail\WeeklyPlanTaskChanged;
+use App\Models\LineSku;
 use App\Models\WeeklyPlanTask;
 use App\Models\WeeklyPlanTaskLog;
 
@@ -97,39 +98,44 @@ class WeeklyPlanTaskObserver
             return;
         }
 
-        $mailContext = $this->mailContext($weeklyPlanTask);
+        $performance = $weeklyPlanTask->performance()->with(['sku', 'line'])->first();
 
         MailHandler::notifyWeeklyPlanTaskRecipients(new WeeklyPlanTaskChanged(
-            'updated',
-            $weeklyPlanTask->id,
-            auth()->user()->name,
-            now(),
-            $changes,
-            $mailContext['weeklyPlan'],
-            $mailContext['productName'],
-            $mailContext['lineName'],
-            $mailContext['skuCode'],
-            (int) $weeklyPlanTask->boxes,
-            (float) $weeklyPlanTask->pallets,
+            event: 'updated',
+            userName: auth()->user()->name,
+            changedAt: now(),
+            changes: $this->withReadableLineSku($changes),
+            productName: $performance?->sku?->product_name,
+            lineName: $performance?->line?->name,
+            skuCode: $performance?->sku?->code,
+            boxes: (int) $weeklyPlanTask->boxes,
+            pallets: (float) $weeklyPlanTask->pallets,
+            operationDate: $this->stringifyValue($weeklyPlanTask->operation_date),
         ));
     }
 
     /**
-     * Resolve the weekly plan, product, SKU code and line the task belongs to.
+     * Replace the line_sku_id values of the change list with the line name and SKU code they point to.
      *
-     * @return array{weeklyPlan: ?string, productName: ?string, lineName: ?string, skuCode: ?string}
+     * @param  array<int, array{field: string, old: ?string, new: ?string}>  $changes
+     * @return array<int, array{field: string, old: ?string, new: ?string}>
      */
-    private function mailContext(WeeklyPlanTask $weeklyPlanTask): array
+    private function withReadableLineSku(array $changes): array
     {
-        $weeklyPlan = $weeklyPlanTask->weeklyPlan()->first();
-        $performance = $weeklyPlanTask->performance()->with(['sku', 'line'])->first();
+        return array_map(function (array $change): array {
+            if ($change['field'] !== 'line_sku_id') {
+                return $change;
+            }
 
-        return [
-            'weeklyPlan' => $weeklyPlan ? "Semana {$weeklyPlan->week} · {$weeklyPlan->year}" : null,
-            'productName' => $performance?->sku?->product_name,
-            'lineName' => $performance?->line?->name,
-            'skuCode' => $performance?->sku?->code,
-        ];
+            $lineSkus = LineSku::with(['sku', 'line'])->findMany(array_filter([$change['old'], $change['new']]))->keyBy('id');
+            $describe = static function (?string $id) use ($lineSkus): ?string {
+                $lineSku = $lineSkus->get($id);
+
+                return implode(' · ', array_filter([$lineSku?->line?->name, $lineSku?->sku?->code])) ?: null;
+            };
+
+            return [...$change, 'old' => $describe($change['old']), 'new' => $describe($change['new'])];
+        }, $changes);
     }
 
     /**

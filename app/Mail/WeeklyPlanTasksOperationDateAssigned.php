@@ -17,7 +17,7 @@ class WeeklyPlanTasksOperationDateAssigned extends Mailable
     /**
      * Create a new message instance.
      *
-     * @param  array<int, array{id: int, oldOperationDate: ?string, productName: ?string, lineName: ?string, weeklyPlan: ?string, skuCode: ?string, boxes: int, pallets: float}>  $tasks
+     * @param  array<int, array{oldOperationDate: ?string, productName: ?string, lineName: ?string, skuCode: ?string, boxes: int, pallets: float}>  $tasks
      */
     public function __construct(
         protected string $operationDate,
@@ -32,7 +32,7 @@ class WeeklyPlanTasksOperationDateAssigned extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Fecha de operación asignada a '.count($this->tasks).' tareas',
+            subject: 'ASIGNACIÓN PRODUCCIÓN '.Carbon::parse($this->operationDate)->format('d/m/Y'),
         );
     }
 
