@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Errors\BadRequestError;
 use App\Helpers\MailHandler;
+use App\Helpers\OperationDateValidator;
 use App\Mail\WeeklyPlanTaskChanged;
 use App\Models\LineSku;
 use App\Models\WeeklyPlanTask;
@@ -64,7 +65,7 @@ class WeeklyPlanTaskObserver
     }
 
     /**
-     * Handle the WeeklyPlanTask "updated" event. Changes are always logged; the email is only sent within its sending hours.
+     * Handle the WeeklyPlanTask "updated" event. Changes are always logged; the email is only sent when the task is out of schedule.
      */
     public function updated(WeeklyPlanTask $weeklyPlanTask): void
     {
@@ -94,7 +95,7 @@ class WeeklyPlanTaskObserver
             ];
         }
 
-        if (! self::$sendsMail || $changes === [] || ! WeeklyPlanTaskChanged::isWithinSendingHours()) {
+        if (! self::$sendsMail || $changes === [] || ! OperationDateValidator::isOutOfSchedule($weeklyPlanTask->operation_date)) {
             return;
         }
 

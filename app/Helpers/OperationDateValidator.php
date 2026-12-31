@@ -9,6 +9,11 @@ use Illuminate\Support\Carbon;
 class OperationDateValidator
 {
     /**
+     * Hour of the day (0-23, app timezone) at which the schedule of the next day is closed.
+     */
+    private const SCHEDULE_CUTOFF_HOUR = 15;
+
+    /**
      * Reject operation dates before today (app timezone). Keeping the date the task already has is always allowed,
      * so tasks scheduled in the past can still be edited.
      */
@@ -36,5 +41,24 @@ class OperationDateValidator
     {
         return $operationDate !== null
             && $operationDate->toDateString() < now(config('app.timezone'))->toDateString();
+    }
+
+    /**
+     * Whether scheduling a task now for this operation date is out of schedule (app timezone):
+     * always when it operates today, and from the cutoff hour onwards when it operates tomorrow.
+     */
+    public static function isOutOfSchedule(?CarbonInterface $operationDate): bool
+    {
+        if ($operationDate === null) {
+            return false;
+        }
+
+        $now = now(config('app.timezone'));
+
+        return match ($operationDate->toDateString()) {
+            $now->toDateString() => true,
+            $now->copy()->addDay()->toDateString() => $now->hour >= self::SCHEDULE_CUTOFF_HOUR,
+            default => false,
+        };
     }
 }

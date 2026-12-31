@@ -2685,7 +2685,7 @@ paths:
     post:
       tags: [WeeklyPlanTasks]
       summary: Crear tarea de plan semanal
-      description: '`pallets` y `hours` se calculan a partir del rendimiento y el SKU. Notifica por correo solo si la tarea se crea a partir de las 15:00 (America/Guatemala). `operation_date` no puede ser una fecha pasada (400); hoy sí se permite.'
+      description: '`pallets` y `hours` se calculan a partir del rendimiento y el SKU. Notifica por correo solo si la `operation_date` es hoy (a cualquier hora) o es mañana y ya son las 15:00 o más (America/Guatemala). `operation_date` no puede ser una fecha pasada (400); hoy sí se permite.'
       requestBody:
         required: true
         content:
@@ -2710,7 +2710,7 @@ paths:
     post:
       tags: [WeeklyPlanTasks]
       summary: Asignar fecha de operación a varias tareas
-      description: Notifica por correo las tareas cuya fecha cambió. `operation_date` no puede ser una fecha pasada (400).
+      description: Notifica por correo las tareas cuya fecha cambió. El asunto termina en `FUERA DE HORARIO` si la `operation_date` es hoy (a cualquier hora) o es mañana y ya son las 15:00 o más (America/Guatemala). `operation_date` no puede ser una fecha pasada (400).
       requestBody:
         required: true
         content:
@@ -2788,7 +2788,7 @@ paths:
     put:
       tags: [WeeklyPlanTasks]
       summary: Actualizar tarea de plan semanal
-      description: 'Registra en la bitácora los cambios de `boxes`, `operation_date` y `line_sku_id`; notifica por correo solo si alguno cambió y la edición se hace a partir de las 15:00 (America/Guatemala). `operation_date` no puede cambiarse a una fecha pasada (400); se permite conservar la que la tarea ya tiene.'
+      description: 'Registra en la bitácora los cambios de `boxes`, `operation_date` y `line_sku_id`; notifica por correo solo si alguno cambió y la `operation_date` resultante es hoy (a cualquier hora) o es mañana y ya son las 15:00 o más (America/Guatemala). `operation_date` no puede cambiarse a una fecha pasada (400); se permite conservar la que la tarea ya tiene.'
       requestBody:
         required: true
         content:

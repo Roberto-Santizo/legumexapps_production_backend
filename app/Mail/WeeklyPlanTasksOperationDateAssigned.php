@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Helpers\OperationDateValidator;
 use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
@@ -31,8 +32,11 @@ class WeeklyPlanTasksOperationDateAssigned extends Mailable
      */
     public function envelope(): Envelope
     {
+        $operationDate = Carbon::parse($this->operationDate);
+        $suffix = OperationDateValidator::isOutOfSchedule($operationDate) ? ' FUERA DE HORARIO' : '';
+
         return new Envelope(
-            subject: 'ASIGNACIÓN PRODUCCIÓN '.Carbon::parse($this->operationDate)->format('d/m/Y'),
+            subject: 'ASIGNACIÓN PRODUCCIÓN '.$operationDate->format('d/m/Y').$suffix,
         );
     }
 

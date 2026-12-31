@@ -50,7 +50,7 @@ class WeeklyPlanTasksService implements WeeklyPlanTasksServiceInterface
 
         $weeklyPlanTask = WeeklyPlanTask::create($payload);
 
-        if (WeeklyPlanTaskChanged::isWithinSendingHours()) {
+        if (OperationDateValidator::isOutOfSchedule($weeklyPlanTask->operation_date)) {
             $this->notifyWeeklyPlanTaskCreated($weeklyPlanTask, $performance, $user->name);
         }
 
